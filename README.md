@@ -40,6 +40,6 @@ Hệ thống chăm sóc 4 cây dâu tây trồng trên giá thể xơ dừa tron
 
 ## Lưu ý
 
-- Máy chủ MQTT đang dùng là `broker.hivemq.com` (công cộng). Mã vườn `dautay_a7k29` là phần đầu của mọi topic.
+- Máy chủ MQTT đang dùng là `broker.emqx.io` (công cộng). Mã vườn `dautay_0k1i15w2` là phần đầu của mọi topic.
 - Khoá Supabase trong webapp là khoá **anon** (công khai được, đã bật Row Level Security). Không đưa khoá `service_role` vào kho này.
 - Không đưa tên và mật khẩu WiFi lên kho.

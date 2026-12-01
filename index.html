@@ -505,7 +505,7 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
     <div class="panel">
       <h3>Cài đặt cho Yolo UNO</h3>
       <dl class="kv">
-        <dt>Máy chủ</dt><dd class="mono" id="kvHost">broker.hivemq.com</dd>
+        <dt>Máy chủ</dt><dd class="mono" id="kvHost">broker.emqx.io</dd>
         <dt>Cổng</dt><dd class="mono">1883</dd>
         <dt>Tên đăng nhập</dt><dd>(để trống)</dd>
         <dt>Mật khẩu</dt><dd>(để trống)</dd>
@@ -581,8 +581,11 @@ const loaded={};function loadScript(src){return loaded[src]||(loaded[src]=new Pr
 const svg=p=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 
 /* ================= cấu hình & dữ liệu ================= */
-const DEF={url:"wss://broker.hivemq.com:8884/mqtt",prefix:"dautay_a7k29",user:"",pass:""};
+const DEF={url:"wss://broker.emqx.io:8084/mqtt",prefix:"dautay_0k1i15w2",user:"",pass:""};
 let cfg=Object.assign({},DEF,store.get("vdt_cfg",{}));
+if(/broker\.hivemq\.com|flespi/.test(cfg.url))cfg.url=DEF.url;
+if(cfg.prefix==="dautay_a7k29")cfg.prefix=DEF.prefix;
+store.set("vdt_cfg",cfg);
 const T=sub=>cfg.prefix+"/"+sub;
 
 const SENSORS=[
