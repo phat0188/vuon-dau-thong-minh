@@ -202,6 +202,16 @@ code{background:var(--surface-2);padding:1px 5px;border-radius:5px;overflow-wrap
 .spec{display:flex;height:12px;border-radius:6px;overflow:hidden;margin-top:4px}
 .spec span:nth-child(1){background:#e2263c}.spec span:nth-child(2){background:#3a62d6}.spec span:nth-child(3){background:#e9e3d8}
 tr.cur td{background:var(--berry-soft)}
+.lamp{display:grid;grid-template-columns:132px minmax(0,1fr);gap:20px;align-items:center}
+@media (max-width:560px){.lamp{grid-template-columns:1fr;justify-items:start}}
+.lampPrev{width:120px;height:120px;border-radius:50%;border:1px solid var(--line);transition:background .25s,box-shadow .25s}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.sw{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px 0 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:500 14px var(--f-ui)}
+.sw i{width:22px;height:22px;border-radius:50%;border:1px solid rgba(0,0,0,.18);flex:none}
+.sw[aria-pressed=true]{border-color:var(--berry);box-shadow:0 0 0 2px var(--berry-soft)}
+.lampNow{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted)}
+.lampNow i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.18)}
+input[type=range]{width:100%;accent-color:var(--berry);min-height:32px}
 .msg{font-size:13.5px;padding:8px 12px;border-radius:9px;background:var(--surface-2);margin-top:6px}
 .msg.good{background:var(--leaf-soft);color:var(--good)}.msg.bad{background:var(--berry-soft);color:var(--bad)}.msg.warn{color:var(--warn)}
 ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width:80ch}
@@ -436,11 +446,25 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
   <div class="bar">
     <div><h2>Điều khiển thiết bị</h2><p class="lead">Bật tắt trực tiếp. Trạng thái chỉ đổi sang “Đang bật” khi Yolo UNO báo lại đã làm xong.</p></div>
     <div class="spacer"></div>
-    <label class="btn" style="gap:8px">Màu khi bật tay<input type="color" id="manualColor" value="#ffffff" style="width:30px;height:22px;padding:0;border:0;background:none;cursor:pointer"></label>
     <button class="btn" id="btnClock">Đặt giờ cho Yolo UNO</button>
     <div class="seg" id="segMode">
       <button data-mode="thucong" aria-pressed="true">Thủ công</button>
       <button data-mode="tudong" aria-pressed="false">Tự động theo ngưỡng</button>
+    </div>
+  </div>
+  <div class="panel" id="lampPanel">
+    <div class="bar"><h3 style="margin:0">Màu đèn Neopixel</h3><div class="spacer"></div><span class="lampNow" id="lampNow">Chưa nhận màu từ Yolo UNO</span></div>
+    <div class="lamp" style="margin-top:12px">
+      <div class="lampPrev" id="lampPrev" role="img" aria-label="Màu sẽ bật"></div>
+      <div style="display:grid;gap:12px;min-width:0">
+        <div class="swatches" id="lampSwatches"></div>
+        <div class="formrow">
+          <label class="f">Màu tự chọn<input type="color" id="lampPick" value="#ffffff" style="height:42px;padding:3px;width:100%"></label>
+          <label class="f">Độ sáng: <b id="lampBriV">100%</b><input type="range" id="lampBri" min="10" max="100" step="5" value="100"></label>
+        </div>
+        <div class="bar" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="lampOn">Bật đèn màu này</button><button class="btn" id="lampOff">Tắt đèn</button></div>
+        <p class="note" style="margin:0">Khi đèn đang bật, chọn màu khác thì đèn đổi màu ngay. Lịch đèn tự động vẫn dùng màu theo khung giờ của lịch.</p>
+      </div>
     </div>
   </div>
   <div class="devs" id="devCards"></div>
@@ -1138,7 +1162,30 @@ $("#devCards").addEventListener("click",e=>{if(!e.target.closest("#btnPhaTuoi"))
 $("#devCards").onclick=e=>{const b=e.target.closest(".switch");if(!b)return;const k=b.dataset.dev;
   if(pending[k]!==undefined){toast("Đang chờ Yolo UNO làm xong lệnh trước, không cần bấm lại");return}
   setDev(k,devState[k]?0:1)};
-$("#manualColor").addEventListener("change",e=>{if(publish("den/mau_hex",e.target.value,{qos:1,retain:true}))toast("Đã đổi màu đèn khi bật tay")});
+/* ---- màu đèn ---- */
+const LAMP_PRESETS=[["Trắng đủ phổ","#ffffff"],["Hồng tím trồng cây","#ff1e8c"],["Đỏ","#ff0000"],["Xanh dương","#0030ff"],["Xanh lá","#00ff30"],["Vàng ấm","#ffa030"],["Theo giai đoạn","stage"]];
+const lamp=Object.assign({base:"#ffffff",bri:100},store.get("vdt_lamp",{}));
+const hexRGB=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const lampHex=()=>{const k=lamp.bri/100;return "#"+hexRGB(lamp.base).map(v=>pad(Math.round(v*k).toString(16))).join("")};
+const stageHex=()=>mauHex(RECIPE[controlStage().i].mau);
+function renderLamp(){
+  const h=lampHex();$("#lampPrev").style.background=h;$("#lampPrev").style.boxShadow="0 0 34px "+h+"aa";
+  $("#lampPick").value=lamp.base;$("#lampBri").value=lamp.bri;$("#lampBriV").textContent=lamp.bri+"%";
+  $("#lampSwatches").innerHTML=LAMP_PRESETS.map(([n,c])=>{const v=c==="stage"?stageHex():c;return `<button class="sw" type="button" data-c="${v}" aria-pressed="${v.toLowerCase()===lamp.base.toLowerCase()}"><i style="background:${v}"></i>${n}</button>`}).join("");
+}
+let lampT=null;
+function lampChanged(){store.set("vdt_lamp",lamp);renderLamp();
+  if(devState.den){clearTimeout(lampT);lampT=setTimeout(()=>publish("den/mau_hex",lampHex(),{qos:1,retain:true}),250)}}
+$("#lampSwatches").addEventListener("click",e=>{const b=e.target.closest(".sw");if(!b)return;lamp.base=b.dataset.c;lampChanged()});
+$("#lampPick").addEventListener("input",e=>{lamp.base=e.target.value;lampChanged()});
+$("#lampBri").addEventListener("input",e=>{lamp.bri=+e.target.value;lampChanged()});
+$("#lampOn").onclick=()=>{if(!simOn&&!(client&&client.connected)){toast("Chưa kết nối máy chủ MQTT");return}
+  publish("den/mau_hex",lampHex(),{qos:1,retain:true});
+  if(devState.den){toast("Đã đổi màu đèn");return}
+  setTimeout(()=>{if(pending.den===undefined)setDev("den",1)},300)};
+$("#lampOff").onclick=()=>{if(pending.den!==undefined){toast("Đang chờ Yolo UNO làm xong lệnh trước");return}setDev("den",0)};
+function showLampNow(h){$("#lampNow").innerHTML=`<i style="background:${h}"></i>Yolo UNO đã nhận màu ${h}`}
+renderLamp();
 $("#btnClock").onclick=()=>{const d=new Date();
   const v=[d.getFullYear()%100,d.getMonth()+1,d.getDate(),d.getDay()||7,d.getHours(),d.getMinutes(),d.getSeconds()].join(",");
   if(publish("dongho",v,{qos:1}))toast("Đã gửi giờ "+hhmm(d)+" cho module RTC")};
@@ -1195,7 +1242,7 @@ function sendSimple(what,retry){
     pq("tuoi/giay_dd",String(m.gDd),{qos:1,retain:true});pq("tuoi/giay_nuoc",String(m.gNuoc),{qos:1,retain:true});
     pq("tuoi/giay_tron",String(m.gTron),{qos:1,retain:true});pq("tuoi/giay_tuoi",String(m.gTuoi),{qos:1,retain:true});}
   if(what.includes("nguong"))Object.keys(th).forEach(k=>pq("nguong/"+k,String(Math.round(th[k])),{qos:1,retain:true}));
-  if(what.includes("mau")){const c=controlStage();pq("den/mau_hex",mauHex(RECIPE[c.i].mau),{qos:1,retain:true})}
+
 }
 function schPayload(){return JSON.stringify(sch.map(x=>({tb:x.tb,h:+x.gio.slice(0,2),m:+x.gio.slice(3,5),giay:Math.round(x.tg*60),ngay:x.ngay,bat:x.bat?1:0})))}
 $("#btnSendSch").onclick=()=>{if(publish("lichtrinh",schPayload(),{qos:1,retain:true})){sendSimple(["lich","mau","tuoi"]);$("#schSent").textContent="Đã gửi "+sch.length+" lịch lúc "+hhmm(Date.now())+".";toast("Đã gửi lịch")}};
@@ -1259,6 +1306,7 @@ function onMessage(topic,msg){
       if(pending[k]!==undefined){if(pending[k]===v[i]){delete pending[k]}else return}
       devState[k]=v[i]});
     renderDevs();
+  }else if(sub==="trangthai/mau"){showLampNow(msg.trim());
   }else if(sub.startsWith("trangthai/")){
     const k=sub.slice(10);if(k==="phatuoi"&&!simOn){const nv=msg.trim()==="1"?1:0;if(nv!==devState.phatuoi&&db.station)dbEvent("phatuoi",nv,"he_thong")}
     if(k in devState){const m=msg.trim().toLowerCase();if(pending[k]!==undefined&&sentAt[k])log("⏱","phản hồi "+k,((Date.now()-sentAt[k])/1000).toFixed(1)+" giây");devState[k]=(m==="1"||m==="on")?1:0;delete pending[k];renderDevs()}
@@ -1319,7 +1367,8 @@ const TOPICS=()=>[
  ["down","tuoi/giay_dd","3","Số giây bơm dinh dưỡng vào bình pha. Có thêm tuoi/giay_nuoc, tuoi/giay_tron, tuoi/giay_tuoi"],
  ["down","dongho","26,10,28,3,20,30,0","Đặt giờ cho module RTC: năm, tháng, ngày, thứ (1 = T2 … 7 = CN), giờ, phút, giây"],
  ["down","nguong/nhietdo_max","30","Bật quạt khi nhiệt độ vượt mức này (chế độ tự động). Có thêm nguong/doam_max, nguong/doamdat_min…"],
- ["down","den/mau_hex","#ffffff","Màu đèn khi bật bằng nút trên webapp"],
+ ["down","den/mau_hex","#ffffff","Màu đèn khi bật bằng nút trên webapp (đổi ngay nếu đèn đang bật)"],
+ ["up","trangthai/mau","#ffffff","Yolo UNO báo lại màu đèn bật tay vừa nhận"],
  ["down","chedo","thucong / tudong","Chế độ hoạt động (giữ lại – retained)"],
  ["down","nguong",'{"doamdat_min":45,"doamdat_max":70,"nhietdo_max":30,"doam_max":85,"anhsang_min":30}',"Ngưỡng dạng JSON, dành cho bản MicroPython (retained)"],
  ["down","lichtrinh",'[{"tb":"phatuoi","h":7,"m":0,"giay":0,"ngay":"1234567","bat":1}]',"Lịch dạng JSON, dành cho bản MicroPython (retained). ngay: 1=T2 … 7=CN"],
