@@ -179,6 +179,19 @@ add(on_ch('V12', iff(msg_is('1'), setv('che_do', text('tudong')), setv('che_do',
 for ch, vn in (('V13', 'r_den'), ('V14', 'g_den'), ('V15', 'b_den')):
     add(on_ch(ch, chain(setv(vn, tonum(msg())), setv('mau_den', rgb(var('r_den'), var('g_den'), var('b_den'))),
         iff(cmp('EQ', var('den_bat'), num(1)), neo(var('mau_den')))), X, Y))
+# V20 màu có sẵn: nút nhấn gửi số màu, thả gửi 0 (bỏ qua). Bật đèn ngay và báo lại V5, V13–V15
+PRESETS = [(1, 100, 100, 100),  # Trắng
+           (2, 100, 12, 55),    # Hồng tím trồng cây
+           (3, 100, 0, 0),      # Đỏ
+           (4, 0, 19, 100),     # Xanh dương
+           (5, 0, 100, 19),     # Xanh lá
+           (6, 100, 63, 19)]    # Vàng ấm
+add(on_ch('V20', chain(*[iff(msg_is(str(k)), chain(
+    setv('r_den', num(r)), setv('g_den', num(g)), setv('b_den', num(b_)),
+    setv('mau_den', rgb(var('r_den'), var('g_den'), var('b_den'))),
+    neo(var('mau_den')), setv('den_bat', num(1)),
+    pub('V5', text('1')), pub('V13', text(str(r))), pub('V14', text(str(g))), pub('V15', text(str(b_)))))
+    for k, r, g, b_ in PRESETS]), X, Y))
 # V16 ngưỡng độ ẩm đất, V17 ngưỡng nhiệt độ bật quạt
 add(on_ch('V16', setv('dat_min', tonum(msg())), X, Y))
 add(on_ch('V17', setv('nhiet_max', tonum(msg())), X, Y))
