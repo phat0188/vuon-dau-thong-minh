@@ -482,7 +482,7 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
       <tbody id="schBody"></tbody>
     </table></div>
     <p class="note">Chương trình khối lệnh trên Yolo UNO chạy các lịch “Hằng ngày”. “Pha và tưới” tự tính số giây bơm theo công thức ở trang Chăm sóc tự động.</p>
-    <p class="note" id="schSent"></p>
+    <p class="note" id="schSent"></p><div id="schAck" class="msg" hidden></div>
   </div>
 </section>
 
@@ -653,6 +653,25 @@ let sch=store.get("vdt_sch",null)||[
  {tb:"den",gio:"18:00",tg:240,ngay:"1234567",bat:1,mau:1,color:"#ff1e4b"}];
 (()=>{const seen={};sch=sch.map(x=>x.tb==="bom"||x.tb==="phan"?{...x,tb:"phatuoi",tg:0}:x).filter(x=>{if(x.tb!=="den"&&x.tb!=="phatuoi")return false;const k=x.tb+x.gio;if(seen[k])return false;seen[k]=1;return true})})();
 let simOn=false, simTimer=null;
+const outQ=[];let outT=null;
+function pq(sub,msg,opt){outQ.push([sub,msg,opt]);if(!outT)outT=setInterval(()=>{const m=outQ.shift();if(m)publish(...m);if(!outQ.length){clearInterval(outT);outT=null}},180);return true}
+const ack={tuoi:null,den:null,lan:0,t:null};
+const fmtMins=v=>v==="-"?"không có":v.split(",").map(x=>{const m=+x;return pad(Math.floor(m/60))+":"+pad(m%60)}).join(", ");
+function ackText(){
+  const ok=k=>ack[k]&&ack[k].got===ack[k].sent;
+  if(!ack.tuoi&&!ack.den)return "";
+  if(ok("tuoi")&&ok("den"))return "✓ Yolo UNO đã nhận lịch tưới ("+fmtMins(ack.tuoi.sent)+") và lịch đèn.";
+  if(ack.lan>=3)return "✗ Yolo UNO chưa xác nhận lịch sau 3 lần gửi. Kiểm tra WiFi của mạch, rồi bấm gửi lại.";
+  return "Đang chờ Yolo UNO xác nhận đã nhận lịch…";
+}
+function showAck(){const t=ackText();["#schAck","#careAck"].forEach(id=>{const el=$(id);if(el){el.hidden=!t;el.textContent=t;el.className="msg"+(t.startsWith("✓")?" good":t.startsWith("✗")?" bad":"")}})}
+function watchAck(tuoi,den){
+  ack.tuoi={sent:tuoi,got:null};ack.den={sent:den,got:null};ack.lan=1;clearTimeout(ack.t);showAck();
+  const check=()=>{if(ack.tuoi.got===ack.tuoi.sent&&ack.den.got===ack.den.sent)return;
+    if(ack.lan>=3){showAck();return}
+    ack.lan++;log("↻ gửi lại","lịch","lần "+ack.lan);sendSimple(["lich"],true);ack.t=setTimeout(check,12000);showAck()};
+  ack.t=setTimeout(check,12000);
+}
 
 /* ================= công thức chăm sóc ================= */
 const RECIPE=[
@@ -711,11 +730,11 @@ function applyPlan(){
 function sendPlan(){
   const c=controlStage(),plan=buildPlan(c.i);
   if(!simOn&&!(client&&client.connected)){autoPending=true;$("#careSent").textContent="Đã tạo lịch. Sẽ gửi xuống Yolo UNO ngay khi kết nối được máy chủ.";return false}
-  publish("lichtrinh",schPayload(),{qos:1,retain:true});
-  publish("nguong",JSON.stringify(th),{qos:1,retain:true});
-  publish("den/mau",JSON.stringify(plan.R.mau),{qos:1,retain:true});
   sendSimple(["lich","nguong","mau","tuoi"]);
-  publish("congthuc",JSON.stringify({gd:c.i+1,ten:STAGES[c.i].ten,gio_sang:plan.H,ec_min:plan.R.ec[0],ec_max:plan.R.ec[1],ph_min:5.8,ph_max:6.2}),{qos:1,retain:true});
+  pq("lichtrinh",schPayload(),{qos:1,retain:true});
+  pq("nguong",JSON.stringify(th),{qos:1,retain:true});
+  pq("den/mau",JSON.stringify(plan.R.mau),{qos:1,retain:true});
+  pq("congthuc",JSON.stringify({gd:c.i+1,ten:STAGES[c.i].ten,gio_sang:plan.H,ec_min:plan.R.ec[0],ec_max:plan.R.ec[1],ph_min:5.8,ph_max:6.2}),{qos:1,retain:true});
   autoPending=false;$("#careSent").textContent="Đã gửi công thức “"+STAGES[c.i].ten+"” xuống Yolo UNO lúc "+hhmm(Date.now())+".";
   $("#schSent").textContent="Đã gửi "+sch.length+" lịch lúc "+hhmm(Date.now())+".";return true;
 }
@@ -745,7 +764,7 @@ function renderCare(){
       ${plan.mix.k>=1?'<p class="msg bad">EC bình dinh dưỡng thấp hơn EC cần tưới. Hãy pha bình dinh dưỡng đậm hơn.</p>':''}
       ${plan.mix.gDd<2?'<p class="msg warn">Bơm dinh dưỡng chạy dưới 2 giây nên khó chính xác. Hãy pha loãng bình dinh dưỡng hơn (EC thấp hơn) để thời gian bơm dài ra.</p>':''}</div>
     <div class="bar"><button class="btn primary" id="btnApplyCare">Tạo lịch và gửi xuống Yolo UNO</button></div>
-    <p class="note" id="careSent" style="margin:0">${care.last===c.i?"Công thức này đang được dùng.":"Công thức này chưa được áp dụng."}</p>
+    <p class="note" id="careSent" style="margin:0">${care.last===c.i?"Công thức này đang được dùng.":"Công thức này chưa được áp dụng."}</p><div id="careAck" class="msg"${ackText()?"":" hidden"}>${ackText()}</div>
   </div>`;
   $("#recipeBody").innerHTML=RECIPE.map((r,i)=>`<tr class="${i===c.i?"cur":""}"><td><b>${STAGES[i].ten}</b><div class="updated">${STAGES[i].den===Infinity?STAGES[i].tu+"+ ngày":STAGES[i].tu+"–"+STAGES[i].den+" ngày"}</div></td>
     <td>${r.sang[care.giong]} giờ</td><td style="min-width:150px">${r.mau.do} / ${r.mau.xanh} / ${r.mau.trang}${specBar(r.mau)}</td>
@@ -1158,20 +1177,22 @@ $("#btnAddSch").onclick=()=>{
   $("#schSent").textContent="Lịch đã thay đổi, chưa gửi xuống Yolo UNO.";toast("Đã thêm lịch");
 };
 function mauHex(m){const r=m.do+m.trang,g=m.trang,b=m.xanh+m.trang,k=255/Math.max(r,g,b,1);return "#"+[r,g,b].map(v=>pad(Math.round(v*k).toString(16))).join("")}
-function sendSimple(what){
+function sendSimple(what,retry){
   const daily=tb=>sch.filter(x=>x.bat&&x.tb===tb&&x.ngay.length===7).sort((a,b)=>a.gio.localeCompare(b.gio));
   if(what.includes("lich")){
     const d=daily("den");
-    publish("lich/den",d.map(x=>String(mins(x.gio))).join(",")||"-",{qos:1,retain:true});
-    publish("lich/den_giay",d.map(x=>Math.max(1,Math.round(x.tg*60))).join(",")||"-",{qos:1,retain:true});
-    publish("lich/den_mau",d.map(x=>x.color||mauHex(RECIPE[controlStage().i].mau)).join(",")||"-",{qos:1,retain:true});
-    publish("lich/tuoi",daily("phatuoi").map(x=>String(mins(x.gio))).join(",")||"-",{qos:1,retain:true});
+    const lDen=d.map(x=>String(mins(x.gio))).join(",")||"-",lTuoi=daily("phatuoi").map(x=>String(mins(x.gio))).join(",")||"-";
+    pq("lich/den_giay",d.map(x=>Math.max(1,Math.round(x.tg*60))).join(",")||"-",{qos:1,retain:true});
+    pq("lich/den_mau",d.map(x=>x.color||mauHex(RECIPE[controlStage().i].mau)).join(",")||"-",{qos:1,retain:true});
+    pq("lich/den",lDen,{qos:1,retain:true});
+    pq("lich/tuoi",lTuoi,{qos:1,retain:true});
+    if(!retry&&!simOn)watchAck(lTuoi,lDen);
   }
   if(what.includes("tuoi")){const m=mixPlan(RECIPE[controlStage().i]);
-    publish("tuoi/giay_dd",String(m.gDd),{qos:1,retain:true});publish("tuoi/giay_nuoc",String(m.gNuoc),{qos:1,retain:true});
-    publish("tuoi/giay_tron",String(m.gTron),{qos:1,retain:true});publish("tuoi/giay_tuoi",String(m.gTuoi),{qos:1,retain:true});}
-  if(what.includes("nguong"))Object.keys(th).forEach(k=>publish("nguong/"+k,String(Math.round(th[k])),{qos:1,retain:true}));
-  if(what.includes("mau")){const c=controlStage();publish("den/mau_hex",mauHex(RECIPE[c.i].mau),{qos:1,retain:true})}
+    pq("tuoi/giay_dd",String(m.gDd),{qos:1,retain:true});pq("tuoi/giay_nuoc",String(m.gNuoc),{qos:1,retain:true});
+    pq("tuoi/giay_tron",String(m.gTron),{qos:1,retain:true});pq("tuoi/giay_tuoi",String(m.gTuoi),{qos:1,retain:true});}
+  if(what.includes("nguong"))Object.keys(th).forEach(k=>pq("nguong/"+k,String(Math.round(th[k])),{qos:1,retain:true}));
+  if(what.includes("mau")){const c=controlStage();pq("den/mau_hex",mauHex(RECIPE[c.i].mau),{qos:1,retain:true})}
 }
 function schPayload(){return JSON.stringify(sch.map(x=>({tb:x.tb,h:+x.gio.slice(0,2),m:+x.gio.slice(3,5),giay:Math.round(x.tg*60),ngay:x.ngay,bat:x.bat?1:0})))}
 $("#btnSendSch").onclick=()=>{if(publish("lichtrinh",schPayload(),{qos:1,retain:true})){sendSimple(["lich","mau","tuoi"]);$("#schSent").textContent="Đã gửi "+sch.length+" lịch lúc "+hhmm(Date.now())+".";toast("Đã gửi lịch")}};
@@ -1225,7 +1246,7 @@ function onMessage(topic,msg){
   const sub=topic.slice(cfg.prefix.length+1);
   if(!/^(dieukhien\/|chedo$|nguong$|lichtrinh$)/.test(sub))log("⇠ nhận",topic,msg);
   if(sub==="cambien"){
-    let o;try{o=JSON.parse(msg)}catch(e){return}
+    let o;try{o=JSON.parse(msg.replace(/\b(None|nan|NaN)\b/g,"null"))}catch(e){return}
     SENSORS.forEach(s=>{const v=parseFloat(o[s.k]);if(!isNaN(v))latest[s.k]=v});gotData();
   }else if(SENSORS.some(s=>s.k===sub)){
     const v=parseFloat(msg);if(!isNaN(v)){latest[sub]=v;gotData()}
@@ -1238,6 +1259,8 @@ function onMessage(topic,msg){
   }else if(sub.startsWith("trangthai/")){
     const k=sub.slice(10);if(k==="phatuoi"&&!simOn){const nv=msg.trim()==="1"?1:0;if(nv!==devState.phatuoi&&db.station)dbEvent("phatuoi",nv,"he_thong")}
     if(k in devState){const m=msg.trim().toLowerCase();if(pending[k]!==undefined&&sentAt[k])log("⏱","phản hồi "+k,((Date.now()-sentAt[k])/1000).toFixed(1)+" giây");devState[k]=(m==="1"||m==="on")?1:0;delete pending[k];renderDevs()}
+  }else if(sub==="danhan/lich_tuoi"||sub==="danhan/lich_den"){
+    const k=sub.endsWith("tuoi")?"tuoi":"den";if(ack[k]){ack[k].got=msg.trim();if(ack[k].got===ack[k].sent)log("✓","Yolo UNO đã nhận lịch "+(k==="tuoi"?"tưới":"đèn"),fmtMins(msg.trim()))}showAck();
   }else if(sub==="online"){deviceOnline=msg.trim()==="1";updatePills()}
 }
 function gotData(){lastSeen=Date.now();renderSensors();renderLastSeen();queueHistory();if(!simOn)dbSensor()}
