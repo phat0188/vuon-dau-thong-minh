@@ -493,12 +493,14 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
     <div class="panel">
       <h3>Cài đặt cho webapp</h3>
       <div style="display:grid;gap:12px">
+        <div class="bar" style="gap:8px;flex-wrap:wrap"><button class="btn small" id="preFlespi" type="button">Máy chủ riêng flespi (an toàn)</button><button class="btn small" id="preHive" type="button">Máy chủ công cộng HiveMQ</button></div>
         <label class="f">Máy chủ MQTT (WebSocket)<input type="text" id="cfgUrl" spellcheck="false"></label>
         <label class="f">Mã vườn (phải giống trong chương trình Yolo UNO)<input type="text" id="cfgPrefix" spellcheck="false"></label>
         <div class="formrow">
-          <label class="f">Tên đăng nhập (nếu có)<input type="text" id="cfgUser" autocomplete="off"></label>
+          <label class="f">Tên đăng nhập / token<input type="password" id="cfgUser" autocomplete="off" spellcheck="false"></label>
           <label class="f">Mật khẩu (nếu có)<input type="password" id="cfgPass" autocomplete="off"></label>
         </div>
+        <p class="note" id="cfgHint" style="margin:0"></p>
         <div class="bar"><button class="btn primary" id="btnConnect">Lưu và kết nối lại</button></div>
       </div>
     </div>
@@ -507,12 +509,12 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
       <dl class="kv">
         <dt>Máy chủ</dt><dd class="mono" id="kvHost">broker.hivemq.com</dd>
         <dt>Cổng</dt><dd class="mono">1883</dd>
-        <dt>Tên đăng nhập</dt><dd>(để trống)</dd>
+        <dt>Tên đăng nhập</dt><dd id="kvUser">(để trống)</dd>
         <dt>Mật khẩu</dt><dd>(để trống)</dd>
         <dt>Mã vườn</dt><dd class="mono" id="kvPrefix">—</dd>
         <dt>Client ID</dt><dd class="mono" id="kvClient">—</dd>
       </dl>
-      <p class="note">Đây là máy chủ công cộng miễn phí, ai biết địa chỉ cũng xem được. Vì vậy mã vườn cần khó đoán, và không gửi thông tin cá nhân qua đây.</p>
+      <p class="note" id="kvNote"></p>
     </div>
   </div>
   <div class="panel">
@@ -581,8 +583,11 @@ const loaded={};function loadScript(src){return loaded[src]||(loaded[src]=new Pr
 const svg=p=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 
 /* ================= cấu hình & dữ liệu ================= */
-const DEF={url:"wss://broker.hivemq.com:8884/mqtt",prefix:"dautay_a7k29",user:"",pass:""};
+const FLESPI="wss://mqtt.flespi.io:443",HIVEMQ="wss://broker.hivemq.com:8884/mqtt";
+const DEF={url:FLESPI,prefix:"dautay_a7k29",user:"",pass:""};
 let cfg=Object.assign({},DEF,store.get("vdt_cfg",{}));
+if(cfg.url===HIVEMQ&&!store.get("vdt_cfg_v5",false)){cfg.url=FLESPI;store.set("vdt_cfg",cfg)}store.set("vdt_cfg_v5",true);
+const isFlespi=()=>/flespi\.io/.test(cfg.url);
 const T=sub=>cfg.prefix+"/"+sub;
 
 const SENSORS=[
@@ -1228,6 +1233,7 @@ function connect(){
   if(client){try{client.end(true)}catch(e){}client=null}
   $("#gardenId").textContent="Mã vườn: "+cfg.prefix;
   if(typeof mqtt==="undefined"){setPill($("#pillBroker"),"bad","Không tải được thư viện MQTT");return}
+  if(isFlespi()&&!cfg.user){setPill($("#pillBroker"),"bad","Thiếu token");log("✗","chưa kết nối","Máy chủ flespi cần token: dán vào tab Kết nối MQTT");return}
   setPill($("#pillBroker"),"warn","Đang kết nối…");
   const opts={clientId:"web_"+Math.random().toString(16).slice(2,10),reconnectPeriod:4000,connectTimeout:10000,clean:true};
   if(cfg.user){opts.username=cfg.user;opts.password=cfg.pass}
@@ -1235,7 +1241,9 @@ function connect(){
   client.on("connect",()=>{client.subscribe(cfg.prefix+"/#",{qos:1});updatePills();log("✓","kết nối",cfg.url);if(autoPending&&sendPlan())toast("Đã gửi công thức chăm sóc mới xuống Yolo UNO")});
   client.on("reconnect",()=>setPill($("#pillBroker"),"warn","Đang kết nối lại…"));
   client.on("close",updatePills);client.on("offline",updatePills);
-  client.on("error",e=>log("✗","lỗi",e.message||String(e)));
+  client.on("error",e=>{const m=e.message||String(e);log("✗","lỗi",m);
+    if(/not authori|bad user|code 4|code 5/i.test(m)){setPill($("#pillBroker"),"bad",isFlespi()&&!cfg.user?"Thiếu token":"Sai token");client.end(true);
+      toast(isFlespi()&&!cfg.user?"Chưa có token: vào tab Kết nối MQTT để dán token":"Máy chủ từ chối token, kiểm tra lại ở tab Kết nối MQTT")}});
   client.on("message",(t,b)=>{
     if(simOn&&!/\/(dieukhien\/\w+|chedo|nguong|lichtrinh|test|cay\/\d+\/nhandien)$/.test(t)){setSim(false);toast("Đã nhận dữ liệu thật từ Yolo UNO, dừng mô phỏng")}
     onMessage(t,b.toString());
@@ -1294,7 +1302,11 @@ $("#btnSim").onclick=()=>setSim(!simOn);
 function fillCfg(){
   $("#cfgUrl").value=cfg.url;$("#cfgPrefix").value=cfg.prefix;$("#cfgUser").value=cfg.user;$("#cfgPass").value=cfg.pass;
   let host="";try{host=new URL(cfg.url).hostname}catch(e){}
-  $("#kvHost").textContent=host||"—";$("#kvPrefix").textContent=cfg.prefix;$("#kvClient").textContent="yolouno_"+cfg.prefix;
+  $("#kvHost").textContent=host||"—";
+  const f=isFlespi();
+  $("#kvUser").textContent=f?"Token của Yolo UNO (dán vào ô Tên đăng nhập của khối kết nối MQTT)":"(để trống)";
+  $("#kvNote").textContent=f?"Máy chủ riêng: mỗi tài khoản flespi có vùng chủ đề tách biệt, người ngoài không xem hay điều khiển được vườn. Web và Yolo UNO dùng hai token khác nhau, chỉ được phép trong mã vườn.":"Đây là máy chủ công cộng miễn phí, ai biết địa chỉ và mã vườn cũng xem và điều khiển được. Chỉ nên dùng để thử nghiệm.";
+  $("#cfgHint").textContent=f?"Dán token của web vào ô Tên đăng nhập, để trống mật khẩu. Token được lưu trên trình duyệt này, không nằm trong mã nguồn web.":"";$("#kvPrefix").textContent=cfg.prefix;$("#kvClient").textContent="yolouno_"+cfg.prefix;
   renderTopics();
 }
 const TOPICS=()=>[
@@ -1340,6 +1352,8 @@ $("#btnConnect").onclick=()=>{
   cfg={url:$("#cfgUrl").value.trim()||DEF.url,prefix:p,user:$("#cfgUser").value.trim(),pass:$("#cfgPass").value};
   store.set("vdt_cfg",cfg);fillCfg();renderDevs();connect();toast("Đã lưu, đang kết nối lại");
 };
+$("#preFlespi").onclick=()=>{$("#cfgUrl").value=FLESPI;$("#cfgUser").focus();toast("Dán token của web vào ô Tên đăng nhập rồi bấm Lưu")};
+$("#preHive").onclick=()=>{$("#cfgUrl").value=HIVEMQ;$("#cfgUser").value="";$("#cfgPass").value=""};
 $("#btnTest").onclick=()=>publish("test","Xin chào từ webapp "+hhmm(Date.now()),{});
 
 /* ================= Supabase ================= */

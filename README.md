@@ -40,6 +40,9 @@ Hệ thống chăm sóc 4 cây dâu tây trồng trên giá thể xơ dừa tron
 
 ## Lưu ý
 
-- Máy chủ MQTT đang dùng là `broker.hivemq.com` (công cộng). Mã vườn `dautay_a7k29` là phần đầu của mọi topic.
+- Máy chủ MQTT: **flespi** (`mqtt.flespi.io`), mỗi tài khoản có vùng chủ đề riêng nên người ngoài không xem hay điều khiển được vườn.
+  - Yolo UNO: cổng 1883, dán **token của Yolo UNO** vào ô Tên đăng nhập của khối kết nối MQTT.
+  - Webapp: `wss://mqtt.flespi.io:443`, dán **token của web** vào ô Tên đăng nhập ở tab Kết nối MQTT. Token chỉ lưu trên trình duyệt.
+  - Mỗi token chỉ nên được phép đọc, ghi trong chủ đề `dautay_a7k29/#`.
+- Không đưa token flespi, tên và mật khẩu WiFi lên kho này.
 - Khoá Supabase trong webapp là khoá **anon** (công khai được, đã bật Row Level Security). Không đưa khoá `service_role` vào kho này.
-- Không đưa tên và mật khẩu WiFi lên kho.
