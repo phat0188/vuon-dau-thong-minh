@@ -97,7 +97,8 @@ def timer(sec, body, x, y):
     b = blk('uno_event_timer'); value(b, 'INTERVAL', num(sec)); stmt(b, 'ACTION', body); return place(b, x, y)
 
 # Mã tin nội bộ: '1' = chạy pha và tưới, '2' = gửi trạng thái, '3' = gửi cài đặt đang dùng
-PHA, BAO, CAIDAT = '1', '2', '3'
+PHA, BAO, CAIDAT, NUOC = '1', '2', '3', '4'
+# '4' = tưới bù bằng nước sạch (không bơm dinh dưỡng)
 
 # ================= 1. KHỞI ĐỘNG =================
 def led_on(): return chain(neo(var('mau_den')), setv('den', num(1)))
@@ -136,10 +137,10 @@ bao_thuc = OR(EQ(var('bay_gio'), var('gio1')), EQ(var('bay_gio'), var('gio2')), 
 lich_tuoi = iff(bao_thuc,
                 iff(EQ(var('da_tuoi'), num(0)), chain(setv('da_tuoi', num(1)), bcast(PHA))),
                 setv('da_tuoi', num(0)))
-# b) Tưới bù khi đất quá khô (cách nhau ít nhất 30 phút). Đọc 0 % là cảm biến lỗi hoặc rút ra: không tưới
+# b) Tưới bù bằng nước sạch khi đất quá khô (cách nhau ít nhất 30 phút). Đọc 0 % là cảm biến lỗi hoặc rút ra: không tưới
 tuoi_bu = iff(AND(cmp('GT', var('dat'), num(0)), cmp('LT', var('dat'), var('dat_min')), EQ(var('dang_pha'), num(0)),
                   cmp('GT', arith('MINUS', runtime(), var('lan_tuoi_bu')), num(1800000))),
-              chain(setv('lan_tuoi_bu', runtime()), bcast(PHA)))
+              chain(setv('lan_tuoi_bu', runtime()), bcast(NUOC)))
 # c) Đèn sáng từ giờ bật đến giờ tắt (đến đúng giờ bật hoặc tắt thì bỏ chế độ bật tay)
 trong_khung = AND(cmp('GTE', var('bay_gio'), var('den_bat_luc')), cmp('LT', var('bay_gio'), var('den_tat_luc')))
 den_lich = chain(
@@ -188,6 +189,13 @@ pha = iff(EQ(var('dang_pha'), num(0)), chain(
     relay(4, 1), sleep(var('giay_tuoi')), relay(4, 0),
     setv('dang_pha', num(0)), bcast(BAO)))
 on_bcast(PHA, pha, 0, 3200)
+# Tưới bù khi đất khô: chỉ bơm nước sạch vào bình pha rồi tưới lên cây
+tuoi_nuoc = iff(EQ(var('dang_pha'), num(0)), chain(
+    setv('dang_pha', num(1)), setv('t_pha', runtime()), bcast(BAO),
+    relay(2, 1), sleep(var('giay_nuoc')), relay(2, 0),
+    relay(4, 1), sleep(var('giay_tuoi')), relay(4, 0),
+    setv('dang_pha', num(0)), bcast(BAO)))
+on_bcast(NUOC, tuoi_nuoc, 0, 3900)
 
 # ================= 5. GỬI TRẠNG THÁI VÀ CÀI ĐẶT ĐANG DÙNG =================
 trang_thai = join('{"nhietdo":', var('nhiet'), ',"doam":', var('am'), ',"doamdat":', var('dat'), ',"anhsang":', var('sang'),
