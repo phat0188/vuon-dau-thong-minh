@@ -250,7 +250,7 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
       <button role="tab" data-view="chamsoc" aria-selected="false">Chăm sóc tự động</button>
       <button role="tab" data-view="nhandien" aria-selected="false">Chụp & nhận diện</button>
       <button role="tab" data-view="dieukhien" aria-selected="false">Điều khiển</button>
-      <button role="tab" data-view="lichtrinh" aria-selected="false">Lịch trình</button>
+      <button role="tab" data-view="lichtrinh" aria-selected="false">Hẹn giờ & cài đặt</button>
       <button role="tab" data-view="ketnoi" aria-selected="false">Kết nối MQTT</button>
     </nav>
   </div>
@@ -444,16 +444,10 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
 <!-- ĐIỀU KHIỂN -->
 <section class="view" id="v-dieukhien" hidden>
   <div class="bar">
-    <div><h2>Điều khiển thiết bị</h2><p class="lead">Bật tắt trực tiếp. Trạng thái chỉ đổi sang “Đang bật” khi Yolo UNO báo lại đã làm xong.</p></div>
-    <div class="spacer"></div>
-    <button class="btn" id="btnClock">Đặt giờ cho Yolo UNO</button>
-    <div class="seg" id="segMode">
-      <button data-mode="thucong" aria-pressed="true">Thủ công</button>
-      <button data-mode="tudong" aria-pressed="false">Tự động theo ngưỡng</button>
-    </div>
+    <div><h2>Điều khiển thiết bị</h2><p class="lead">Bật tắt trực tiếp. Trạng thái chỉ đổi sang “Đang bật” khi Yolo UNO báo lại đã làm xong. Đèn và quạt bật tắt bằng tay sẽ giữ nguyên cho tới khi bấm “Về tự động” (đèn còn tự trở lại ở mốc giờ bật hoặc tắt kế tiếp).</p></div>
   </div>
   <div class="panel" id="lampPanel">
-    <div class="bar"><h3 style="margin:0">Màu đèn Neopixel</h3><div class="spacer"></div><span class="lampNow" id="lampNow">Chưa nhận màu từ Yolo UNO</span></div>
+    <div class="bar"><h3 style="margin:0">Màu đèn Neopixel</h3><div class="spacer"></div><span class="lampNow" id="lampNow">Chưa gửi màu</span></div>
     <div class="lamp" style="margin-top:12px">
       <div class="lampPrev" id="lampPrev" role="img" aria-label="Màu sẽ bật"></div>
       <div style="display:grid;gap:12px;min-width:0">
@@ -463,50 +457,58 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
           <label class="f">Độ sáng: <b id="lampBriV">100%</b><input type="range" id="lampBri" min="10" max="100" step="5" value="100"></label>
         </div>
         <div class="bar" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="lampOn">Bật đèn màu này</button><button class="btn" id="lampOff">Tắt đèn</button></div>
-        <p class="note" style="margin:0">Khi đèn đang bật, chọn màu khác thì đèn đổi màu ngay. Lịch đèn tự động vẫn dùng màu theo khung giờ của lịch.</p>
+        <p class="note" style="margin:0">Khi đèn đang bật, chọn màu khác thì đèn đổi màu ngay. Màu này giữ đến mốc giờ bật hoặc tắt kế tiếp, sau đó đèn theo màu đã cài ở trang Hẹn giờ & cài đặt.</p>
       </div>
     </div>
   </div>
   <div class="devs" id="devCards"></div>
-  <div class="panel">
-    <h3>Ngưỡng tự động</h3>
-    <p class="note" style="margin-top:0">Dùng khi chọn chế độ “Tự động theo ngưỡng”. Yolo UNO bật quạt khi nóng hoặc ẩm quá ngưỡng. Khi độ ẩm đất dưới ngưỡng, Yolo UNO chạy thêm một lần “pha và tưới”, mỗi lần cách nhau ít nhất 30 phút để nước kịp ngấm. Đèn luôn chạy theo lịch chiếu sáng, cảm biến ánh sáng chỉ dùng để theo dõi. Lịch trình hẹn giờ vẫn chạy ở cả hai chế độ.</p>
-    <div class="formrow" style="margin-top:12px">
-      <label class="f">Pha và tưới khi độ ẩm đất dưới (%)<input type="number" id="thSoilMin" min="0" max="100"></label>
-      <label class="f">Cảnh báo úng khi độ ẩm đất trên (%)<input type="number" id="thSoilMax" min="0" max="100"></label>
-      <label class="f">Bật quạt khi nhiệt độ trên (°C)<input type="number" id="thTempMax" min="0" max="60" step="0.5"></label>
-      <label class="f">Bật quạt khi độ ẩm không khí trên (%)<input type="number" id="thHumMax" min="0" max="100"></label>
-      <label class="f">Báo thiếu sáng khi ánh sáng dưới (%)<input type="number" id="thLightMin" min="0" max="100"></label>
-    </div>
-    <div class="bar" style="margin-top:14px"><button class="btn primary" id="btnSendTh">Gửi ngưỡng xuống Yolo UNO</button><span class="updated" id="thSent"></span></div>
-  </div>
 </section>
 
 <!-- LỊCH TRÌNH -->
 <section class="view" id="v-lichtrinh" hidden>
-  <div><h2>Lịch trình hẹn giờ</h2><p class="lead">Lịch được lưu trên Yolo UNO, nên mất mạng hay tắt máy tính thì cây vẫn được chăm đúng giờ. Sửa xong nhớ bấm “Gửi lịch xuống Yolo UNO”.</p></div>
-  <div class="panel">
-    <h3>Thêm lịch</h3>
-    <div class="formrow">
-      <label class="f">Thiết bị<select id="schDev"></select></label>
-      <label class="f">Giờ bắt đầu<input type="time" id="schTime" value="06:30"></label>
-      <label class="f">Chạy trong (phút)<input type="number" id="schDur" value="120" min="0.1" step="0.5"></label>
-      <label class="f" id="schColorWrap">Màu đèn<input type="color" id="schColor" value="#ff1e4b" style="height:38px;padding:2px;width:100%"></label>
+  <div><h2>Hẹn giờ và cài đặt cho Yolo UNO</h2><p class="lead">Cài như đồng hồ báo thức: chọn giờ rồi bấm “Gửi xuống Yolo UNO”. Yolo UNO so với giờ của module thời gian thực và làm theo cho đến khi bạn gửi cài đặt mới. Máy chủ giữ lại cài đặt, nên mạch mất điện hay rớt WiFi thì khi kết nối lại vẫn nhận lại đúng cài đặt này.</p></div>
+  <div class="grid2">
+    <div class="panel" style="display:grid;gap:12px;align-content:start">
+      <h3 style="margin:0">Giờ tưới mỗi ngày</h3>
+      <div class="formrow">
+        <label class="f">Lần 1<span style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cdOn1" style="width:auto" aria-label="Dùng lần 1"><input type="time" id="cdGio1"></span></label>
+        <label class="f">Lần 2<span style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cdOn2" style="width:auto" aria-label="Dùng lần 2"><input type="time" id="cdGio2"></span></label>
+        <label class="f">Lần 3<span style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cdOn3" style="width:auto" aria-label="Dùng lần 3"><input type="time" id="cdGio3"></span></label>
+      </div>
+      <p class="note" style="margin:0">Bỏ dấu tích để tắt một lần tưới. Mỗi lần đến giờ, Yolo UNO pha dinh dưỡng rồi tưới theo số giây bên dưới.</p>
+      <h3 style="margin:6px 0 0">Mỗi lần pha và tưới</h3>
+      <div class="formrow">
+        <label class="f">Bơm dinh dưỡng (giây)<input type="number" id="cdGDd" min="0" max="300"></label>
+        <label class="f">Bơm nước (giây)<input type="number" id="cdGNuoc" min="0" max="300"></label>
+        <label class="f">Chờ trộn (giây)<input type="number" id="cdGTron" min="0" max="300"></label>
+        <label class="f">Bơm tưới (giây)<input type="number" id="cdGTuoi" min="1" max="300"></label>
+      </div>
+      <p class="note" style="margin:0">Trang Chăm sóc tự động tính sẵn các số giây này theo giai đoạn của cây.</p>
     </div>
-    <div style="margin-top:12px;display:grid;gap:6px">
-      <span style="font-size:13px;font-weight:600;color:var(--muted)">Các ngày</span>
-      <div class="days" id="schDays"></div>
+    <div class="panel" style="display:grid;gap:12px;align-content:start">
+      <h3 style="margin:0">Đèn chiếu sáng</h3>
+      <div class="formrow">
+        <label class="f">Giờ bật<input type="time" id="cdDenBat"></label>
+        <label class="f">Giờ tắt<input type="time" id="cdDenTat"></label>
+        <label class="f">Màu đèn<input type="color" id="cdMau" style="height:38px;padding:2px;width:100%"></label>
+      </div>
+      <p class="note" style="margin:0">Đèn sáng từ giờ bật đến giờ tắt trong cùng một ngày (giờ tắt phải sau giờ bật). Đặt hai giờ bằng nhau nếu không cần đèn.</p>
+      <h3 style="margin:6px 0 0">Tự động theo cảm biến</h3>
+      <div class="formrow">
+        <label class="f">Tưới bù khi độ ẩm đất dưới (%)<input type="number" id="cdDatMin" min="0" max="100"></label>
+        <label class="f">Bật quạt khi nhiệt độ trên (°C)<input type="number" id="cdNhietMax" min="10" max="60"></label>
+      </div>
+      <p class="note" style="margin:0">Khi đất khô hơn ngưỡng, Yolo UNO tưới bù thêm một lần, các lần tưới bù cách nhau ít nhất 30 phút. Quạt tắt khi nhiệt độ xuống thấp hơn ngưỡng 1 °C.</p>
     </div>
-    <div class="bar" style="margin-top:14px"><button class="btn" id="btnAddSch">Thêm vào lịch</button></div>
   </div>
   <div class="panel">
-    <div class="bar"><h3 style="margin:0">Lịch hiện tại</h3><div class="spacer"></div><button class="btn primary" id="btnSendSch">Gửi lịch xuống Yolo UNO</button></div>
+    <div class="bar"><h3 style="margin:0">Yolo UNO đang dùng</h3><div class="spacer"></div><button class="btn primary" id="btnSendCd">Gửi xuống Yolo UNO</button></div>
+    <div id="cdAck" class="msg" style="margin-top:10px" hidden></div>
     <div class="tablewrap" style="margin-top:10px"><table>
-      <thead><tr><th>Bật</th><th>Thiết bị</th><th>Giờ</th><th>Thời lượng</th><th>Ngày</th><th></th></tr></thead>
-      <tbody id="schBody"></tbody>
+      <thead><tr><th>Cài đặt</th><th>Trên web</th><th>Yolo UNO đang dùng</th><th></th></tr></thead>
+      <tbody id="cdBody"></tbody>
     </table></div>
-    <p class="note">Chương trình khối lệnh trên Yolo UNO chạy các lịch “Hằng ngày”. “Pha và tưới” tự tính số giây bơm theo công thức ở trang Chăm sóc tự động.</p>
-    <p class="note" id="schSent"></p><div id="schAck" class="msg" hidden></div>
+    <p class="note" id="cdClock"></p>
   </div>
 </section>
 
@@ -567,7 +569,7 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
         <tr><td>Relay 2: bơm nước vào bình pha</td><td class="mono">relay 2</td></tr>
         <tr><td>Relay 3: bơm dinh dưỡng vào bình pha</td><td class="mono">relay 3</td></tr>
         <tr><td>Relay 4: bơm tưới lên cây</td><td class="mono">relay 4</td></tr>
-        <tr><td>LED Neopixel (DIN): đèn chiếu sáng</td><td class="mono">D8</td><td>Bật là hiện màu theo giai đoạn, tắt là màu đen. Không cần relay</td></tr>
+        <tr><td>LED Neopixel 60 bóng (DIN): đèn chiếu sáng</td><td class="mono">D3</td><td>Bật là hiện màu theo giai đoạn, tắt là màu đen. Không cần relay</td></tr>
       </tbody>
     </table></div>
   </div>
@@ -673,33 +675,12 @@ let curPlant=1;
 let latest={}; let lastSeen=0; let deviceOnline=null;
 let hist=store.get("vdt_hist",[]); let simHist=[];
 let devState={den:0,quat:0,nuoc:0,dd:0,tuoi:0,phatuoi:0}; let pending={}; const sentAt={};
-let mode=store.get("vdt_mode","thucong");
 let th=Object.assign({doamdat_min:45,doamdat_max:70,nhietdo_max:30,doam_max:85,anhsang_min:30},store.get("vdt_th",{}));
-let sch=store.get("vdt_sch",null)||[
- {tb:"phatuoi",gio:"07:00",tg:0,ngay:"1234567",bat:1,mau:1},{tb:"phatuoi",gio:"16:00",tg:0,ngay:"1234567",bat:1,mau:1},
- {tb:"den",gio:"18:00",tg:240,ngay:"1234567",bat:1,mau:1,color:"#ff1e4b"}];
-(()=>{const seen={};sch=sch.map(x=>x.tb==="bom"||x.tb==="phan"?{...x,tb:"phatuoi",tg:0}:x).filter(x=>{if(x.tb!=="den"&&x.tb!=="phatuoi")return false;const k=x.tb+x.gio;if(seen[k])return false;seen[k]=1;return true})})();
+let cd=Object.assign({gio:["07:00","11:30","16:00"],on:[1,1,1],gDd:3,gNuoc:10,gTron:20,gTuoi:30,denBat:"06:00",denTat:"22:00",mau:"#ffffff",datMin:40,nhietMax:32},store.get("vdt_cd",{}));
+let cdMach=null,cdSentAt=0,gioMach=null;
 let simOn=false, simTimer=null;
 const outQ=[];let outT=null;
 function pq(sub,msg,opt){outQ.push([sub,msg,opt]);if(!outT)outT=setInterval(()=>{const m=outQ.shift();if(m)publish(...m);if(!outQ.length){clearInterval(outT);outT=null}},180);return true}
-const ack={tuoi:null,den:null,lan:0,t:null};
-const fmtMins=v=>v==="-"?"không có":v.split(",").map(x=>{const m=+x;return pad(Math.floor(m/60))+":"+pad(m%60)}).join(", ");
-function ackText(){
-  const ok=k=>ack[k]&&ack[k].got===ack[k].sent;
-  if(!ack.tuoi&&!ack.den)return "";
-  if(ok("tuoi")&&ok("den"))return "✓ Yolo UNO đã nhận lịch tưới ("+fmtMins(ack.tuoi.sent)+") và lịch đèn.";
-  if(ack.lan>=3)return "✗ Yolo UNO chưa xác nhận lịch sau 3 lần gửi. Kiểm tra WiFi của mạch, rồi bấm gửi lại.";
-  return "Đang chờ Yolo UNO xác nhận đã nhận lịch…";
-}
-function showAck(){const t=ackText();["#schAck","#careAck"].forEach(id=>{const el=$(id);if(el){el.hidden=!t;el.textContent=t;el.className="msg"+(t.startsWith("✓")?" good":t.startsWith("✗")?" bad":"")}})}
-function watchAck(tuoi,den){
-  ack.tuoi={sent:tuoi,got:null};ack.den={sent:den,got:null};ack.lan=1;clearTimeout(ack.t);showAck();
-  const check=()=>{if(ack.tuoi.got===ack.tuoi.sent&&ack.den.got===ack.den.sent)return;
-    if(ack.lan>=3){showAck();return}
-    ack.lan++;log("↻ gửi lại","lịch","lần "+ack.lan);sendSimple(["lich"],true);ack.t=setTimeout(check,12000);showAck()};
-  ack.t=setTimeout(check,12000);
-}
-
 /* ================= công thức chăm sóc ================= */
 const RECIPE=[
  {sang:{ql:12,nn:12},mau:{do:55,xanh:25,trang:20},ppfd:"150–200",ec:[0.8,1.0],lan:3,ml:60,am:[60,75],nk:"1 : 1",
@@ -717,7 +698,7 @@ const RECIPE=[
 ];
 let care=Object.assign({theo:"auto",giong:"ql",noi:"nang",moc:"05:45",lan:"17:45",fNuoc:20,fDd:20,fTuoi:20,ecDd:12,ecNuoc:0.2,tudong:true,last:null},store.get("vdt_care",{}));
 function mixPlan(R){
-  const tong=R.ml*plants.length, ecT=(R.ec[0]+R.ec[1])/2;
+  const tong=Math.round(R.ml*R.lan/3)*plants.length, ecT=(R.ec[0]+R.ec[1])/2;
   let k=(ecT-care.ecNuoc)/Math.max(0.1,care.ecDd-care.ecNuoc); k=Math.max(0,Math.min(1,k));
   const mlDd=tong*k, mlNuoc=tong-mlDd;
   return {tong,ecT,k,mlDd,mlNuoc,gDd:Math.max(1,Math.round(mlDd/care.fDd)),gNuoc:Math.max(1,Math.round(mlNuoc/care.fNuoc)),gTuoi:Math.max(1,Math.round(tong*1.15/care.fTuoi)),gTron:20};
@@ -735,35 +716,28 @@ function controlStage(){
 function buildPlan(i){
   const R=RECIPE[i],H=R.sang[care.giong]||R.sang.ql,items=[];let lampNote="";
   if(care.noi==="trongnha"){
-    const m=R.mau,c={sang:mauHex({do:Math.max(30,m.do-35),xanh:m.xanh+30,trang:m.trang+5}),ngay:mauHex({do:Math.round(m.do*0.6),xanh:m.xanh,trang:m.trang+70}),chieu:mauHex({do:m.do+10,xanh:Math.max(5,m.xanh-5),trang:m.trang})};
-    const tS=120,tC=180,tN=Math.max(60,H*60-tS-tC);
-    items.push({tb:"den",gio:"06:00",tg:tS,color:c.sang,doan:"Buổi sáng: nhiều xanh dương"},{tb:"den",gio:fromMins(360+tS),tg:tN,color:c.ngay,doan:"Ban ngày: nhiều trắng, đủ phổ"},{tb:"den",gio:fromMins(360+tS+tN),tg:tC,color:c.chieu,doan:"Cuối ngày: nhiều đỏ"});
-    lampNote="Trồng trong nhà: đèn sáng từ 06:00, tổng "+H+" giờ, chia 3 khung màu như ánh nắng trong ngày"}
+    items.push({tb:"den",gio:"06:00",tg:H*60,color:mauHex(R.mau)});
+    lampNote="Trồng trong nhà: đèn sáng từ 06:00, tổng "+H+" giờ mỗi ngày"}
   else{const D=(mins(care.lan)-mins(care.moc))/60,extra=H-D;
     if(extra>0.1){items.push({tb:"den",gio:care.lan,tg:Math.round(extra*60),color:mauHex(R.mau)});lampNote=`Nắng tự nhiên khoảng ${num(D)} giờ, đèn bật thêm ${num(extra)} giờ sau khi mặt trời lặn`}
     else lampNote=`Nắng tự nhiên khoảng ${num(D)} giờ đã đủ, không cần bật đèn bù`}
   const mix=mixPlan(R),sec=mix.gDd+mix.gNuoc+mix.gTron+mix.gTuoi;
-  for(let k=0;k<R.lan;k++)items.push({tb:"phatuoi",gio:fromMins(7*60+(R.lan>1?k*540/(R.lan-1):0)),tg:0});
-  items.forEach(x=>{x.ngay=x.ngay||"1234567";x.bat=1;x.auto=1});
-  return {i,R,H,items,lampNote,sec,mix,nguong:{doamdat_min:R.am[0],doamdat_max:R.am[1],nhietdo_max:th.nhietdo_max,doam_max:th.doam_max,anhsang_min:th.anhsang_min}};
+  for(let k=0;k<3;k++)items.push({tb:"phatuoi",gio:fromMins(7*60+k*270),tg:0});
+  return {i,R,H,items,lampNote,sec,mix,mlLan:Math.round(R.ml*R.lan/3)};
 }
 function applyPlan(){
-  const c=controlStage(),plan=buildPlan(c.i);
-  sch=sch.filter(x=>!x.auto&&!x.mau).concat(plan.items);store.set("vdt_sch",sch);renderSch();
-  th=plan.nguong;store.set("vdt_th",th);fillTh();
+  const c=controlStage(),plan=buildPlan(c.i),den=plan.items.find(x=>x.tb==="den"),t=plan.items.filter(x=>x.tb==="phatuoi").map(x=>x.gio);
+  cd.gio=t;cd.on=[1,1,1];cd.gDd=plan.mix.gDd;cd.gNuoc=plan.mix.gNuoc;cd.gTron=plan.mix.gTron;cd.gTuoi=plan.mix.gTuoi;
+  if(den){cd.denBat=den.gio;cd.denTat=fromMins(Math.min(mins(den.gio)+den.tg,1439));cd.mau=den.color}else{cd.denBat="00:00";cd.denTat="00:00"}
+  cd.datMin=plan.R.am[0];store.set("vdt_cd",cd);fillCd();renderCd();
   care.last=c.i;store.set("vdt_care",care);
   return plan;
 }
 function sendPlan(){
-  const c=controlStage(),plan=buildPlan(c.i);
-  if(!simOn&&!(client&&client.connected)){autoPending=true;$("#careSent").textContent="Đã tạo lịch. Sẽ gửi xuống Yolo UNO ngay khi kết nối được máy chủ.";return false}
-  sendSimple(["lich","nguong","mau","tuoi"]);
-  pq("lichtrinh",schPayload(),{qos:1,retain:true});
-  pq("nguong",JSON.stringify(th),{qos:1,retain:true});
-  pq("den/mau",JSON.stringify(plan.R.mau),{qos:1,retain:true});
-  pq("congthuc",JSON.stringify({gd:c.i+1,ten:STAGES[c.i].ten,gio_sang:plan.H,ec_min:plan.R.ec[0],ec_max:plan.R.ec[1],ph_min:5.8,ph_max:6.2}),{qos:1,retain:true});
-  autoPending=false;$("#careSent").textContent="Đã gửi công thức “"+STAGES[c.i].ten+"” xuống Yolo UNO lúc "+hhmm(Date.now())+".";
-  $("#schSent").textContent="Đã gửi "+sch.length+" lịch lúc "+hhmm(Date.now())+".";return true;
+  const c=controlStage();
+  if(!simOn&&!(client&&client.connected)){autoPending=true;$("#careSent").textContent="Đã tạo cài đặt. Sẽ gửi xuống Yolo UNO ngay khi kết nối được máy chủ.";return false}
+  sendCd();autoPending=false;
+  $("#careSent").textContent="Đã gửi công thức “"+STAGES[c.i].ten+"” xuống Yolo UNO lúc "+hhmm(Date.now())+".";return true;
 }
 function specBar(m){return `<div class="spec" role="img" aria-label="Đỏ ${m.do}%, xanh dương ${m.xanh}%, trắng ${m.trang}%"><span style="width:${m.do}%"></span><span style="width:${m.xanh}%"></span><span style="width:${m.trang}%"></span></div>`}
 function renderCare(){
@@ -775,13 +749,13 @@ function renderCare(){
       <div class="stat"><span class="k">Chiếu sáng</span><span class="v">${plan.H}<small> giờ/ngày</small></span><span class="s">Cường độ gợi ý ${R.ppfd} µmol/m²/s</span></div>
       <div class="stat"><span class="k">Màu đèn</span><span class="v" style="font-size:16px">Đỏ ${R.mau.do}% · Xanh ${R.mau.xanh}% · Trắng ${R.mau.trang}%</span>${specBar(R.mau)}</div>
       <div class="stat"><span class="k">Dung dịch dinh dưỡng</span><span class="v">EC ${num(R.ec[0])}–${num(R.ec[1])}</span><span class="s">pH 5,8–6,2 · Đạm : Kali ${R.nk}</span></div>
-      <div class="stat"><span class="k">Tưới dinh dưỡng</span><span class="v">${R.lan}<small> lần/ngày</small></span><span class="s">${R.ml} ml/cây/lần · ẩm xơ dừa ${R.am[0]}–${R.am[1]} %</span></div>
+      <div class="stat"><span class="k">Tưới dinh dưỡng</span><span class="v">3<small> lần/ngày</small></span><span class="s">${plan.mlLan} ml/cây/lần · ẩm xơ dừa ${R.am[0]}–${R.am[1]} %</span></div>
     </div>
     <p style="margin:0;font-size:14px">${R.ly}</p>
-    <div><div class="updated" style="margin-bottom:6px">Lịch sẽ được tạo</div>
+    <div><div class="updated" style="margin-bottom:6px">Cài đặt sẽ gửi xuống Yolo UNO</div>
       <ul class="tips">${plan.items.map(x=>`<li>${x.color?`<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${x.color};vertical-align:-1px;margin-right:6px"></span>`:""}<b>${devName(x.tb)}</b> lúc ${x.gio}${x.tb==="den"?", chạy "+fmtDur(x)+(x.doan?" · "+x.doan:""):""}</li>`).join("")}</ul>
       <p class="note">${plan.lampNote}.</p></div>
-    <div><div class="updated" style="margin-bottom:6px">Mỗi lần pha và tưới (${plants.length} cây × ${R.ml} ml = ${plan.mix.tong} ml, EC mục tiêu ${num(plan.mix.ecT)})</div>
+    <div><div class="updated" style="margin-bottom:6px">Mỗi lần pha và tưới (${plants.length} cây × ${plan.mlLan} ml = ${plan.mix.tong} ml, EC mục tiêu ${num(plan.mix.ecT)})</div>
       <ul class="tips">
         <li>Bơm dinh dưỡng vào bình pha: <b>${plan.mix.gDd} giây</b> (khoảng ${Math.round(plan.mix.mlDd)} ml)</li>
         <li>Bơm nước vào bình pha: <b>${plan.mix.gNuoc} giây</b> (khoảng ${Math.round(plan.mix.mlNuoc)} ml)</li>
@@ -790,14 +764,14 @@ function renderCare(){
       </ul>
       ${plan.mix.k>=1?'<p class="msg bad">EC bình dinh dưỡng thấp hơn EC cần tưới. Hãy pha bình dinh dưỡng đậm hơn.</p>':''}
       ${plan.mix.gDd<2?'<p class="msg warn">Bơm dinh dưỡng chạy dưới 2 giây nên khó chính xác. Hãy pha loãng bình dinh dưỡng hơn (EC thấp hơn) để thời gian bơm dài ra.</p>':''}</div>
-    <div class="bar"><button class="btn primary" id="btnApplyCare">Tạo lịch và gửi xuống Yolo UNO</button></div>
-    <p class="note" id="careSent" style="margin:0">${care.last===c.i?"Công thức này đang được dùng.":"Công thức này chưa được áp dụng."}</p><div id="careAck" class="msg"${ackText()?"":" hidden"}>${ackText()}</div>
+    <div class="bar"><button class="btn primary" id="btnApplyCare">Áp dụng và gửi xuống Yolo UNO</button></div>
+    <p class="note" id="careSent" style="margin:0">${care.last===c.i?"Công thức này đang được dùng.":"Công thức này chưa được áp dụng."}</p>
   </div>`;
   $("#recipeBody").innerHTML=RECIPE.map((r,i)=>`<tr class="${i===c.i?"cur":""}"><td><b>${STAGES[i].ten}</b><div class="updated">${STAGES[i].den===Infinity?STAGES[i].tu+"+ ngày":STAGES[i].tu+"–"+STAGES[i].den+" ngày"}</div></td>
     <td>${r.sang[care.giong]} giờ</td><td style="min-width:150px">${r.mau.do} / ${r.mau.xanh} / ${r.mau.trang}${specBar(r.mau)}</td>
-    <td class="mono">${num(r.ec[0])}–${num(r.ec[1])}</td><td>${r.lan} lần × ${r.ml} ml</td><td>${r.am[0]}–${r.am[1]} %</td><td>${r.nk}</td></tr>`).join("");
+    <td class="mono">${num(r.ec[0])}–${num(r.ec[1])}</td><td>3 lần × ${Math.round(r.ml*r.lan/3)} ml</td><td>${r.am[0]}–${r.am[1]} %</td><td>${r.nk}</td></tr>`).join("");
 }
-document.addEventListener("click",e=>{if(e.target.id==="btnApplyCare"){applyPlan();renderCare();if(sendPlan())toast("Đã tạo lịch và gửi công thức xuống Yolo UNO");else toast("Đã tạo lịch, chờ kết nối để gửi")}});
+document.addEventListener("click",e=>{if(e.target.id==="btnApplyCare"){applyPlan();renderCare();if(sendPlan())toast("Đã gửi cài đặt theo công thức xuống Yolo UNO");else toast("Đã tạo cài đặt, chờ kết nối để gửi")}});
 function fillCare(){$("#careTheo").value=care.theo;$("#careGiong").value=care.giong;$("#careNoi").value=care.noi;$("#careMoc").value=care.moc;$("#careLan").value=care.lan;$("#careFlowNuoc").value=care.fNuoc;$("#careFlowDd").value=care.fDd;$("#careFlowTuoi").value=care.fTuoi;$("#careEcDd").value=care.ecDd;$("#careEcNuoc").value=care.ecNuoc;$("#careAuto").checked=care.tudong}
 ["careTheo","careGiong","careNoi","careMoc","careLan","careFlowNuoc","careFlowDd","careFlowTuoi","careEcDd","careEcNuoc","careAuto"].forEach(id=>$("#"+id).addEventListener("change",()=>{
   care.theo=$("#careTheo").value;care.giong=$("#careGiong").value;care.noi=$("#careNoi").value;
@@ -1139,26 +1113,30 @@ function renderDevs(){
     return `<div class="panel dev ${on?"on":""}"><div class="head"><div class="ico">${svg(d.icon)}</div>
       <div><div class="name">${d.name}</div><div class="st ${pd?"pending":""}">${st}</div></div>
       <button class="switch" role="switch" aria-label="${d.name}" aria-checked="${pd?pending[d.k]===1:on}" data-dev="${d.k}" ${pd?'style="opacity:.55;cursor:wait"':""}></button></div>
-      <div class="topic">→ ${T("dieukhien/"+d.k)}</div></div>`}).join("")+
+      ${d.k==="den"||d.k==="quat"?`<button class="btn small" data-auto="${d.k}" style="justify-self:start">Về tự động</button>`:""}
+      <div class="topic">→ ${T("lenh/"+d.k)}</div></div>`}).join("")+
    `<div class="panel dev ${devState.phatuoi?"on":""}"><div class="head"><div class="ico">${svg('<path d="M12 3s5 6 5 10a5 5 0 0 1-10 0c0-4 5-10 5-10z"/><path d="M12 10v6m-3-3h6"/>')}</div>
       <div><div class="name">Pha và tưới ngay</div><div class="st">${devState.phatuoi?"Đang pha và tưới…":"Pha dinh dưỡng rồi tưới 1 lần"}</div></div></div>
       <button class="btn primary" id="btnPhaTuoi" ${devState.phatuoi?"disabled":""}>Chạy 1 lần</button>
-      <div class="topic">→ ${T("dieukhien/phatuoi")}</div></div>`;
+      <div class="topic">→ ${T("lenh/phatuoi")}</div></div>`;
 }
 function setDev(k,want){
   if(!simOn&&!(client&&client.connected)){toast("Chưa kết nối máy chủ MQTT");return}
-  pending[k]=want;sentAt[k]=Date.now();renderDevs();publish("dieukhien/"+k,String(want),{qos:1});if(!simOn)dbEvent(k,want,"tay");
-  if(simOn)setTimeout(()=>onMessage(T("trangthai/"+k),String(want)),400);
+  pending[k]=want;sentAt[k]=Date.now();renderDevs();publish("lenh/"+k,String(want),{qos:1});if(!simOn)dbEvent(k,want,"tay");
+  if(simOn){setTimeout(()=>{devState[k]=want;delete pending[k];renderDevs()},400);return}
   let lan=0;
   const cho=()=>{if(pending[k]!==want)return;lan++;
-    if(lan<=2){publish("dieukhien/"+k,String(want),{qos:1});log("↻ gửi lại","dieukhien/"+k,"lần "+(lan+1));setTimeout(cho,5000)}
+    if(lan<=2){publish("lenh/"+k,String(want),{qos:1});log("↻ gửi lại","lenh/"+k,"lần "+(lan+1));setTimeout(cho,5000)}
     else{delete pending[k];renderDevs();toast(devName(k)+": Yolo UNO chưa phản hồi sau 3 lần gửi. Kiểm tra WiFi của mạch")}};
   setTimeout(cho,5000);
 }
-$("#devCards").addEventListener("click",e=>{if(!e.target.closest("#btnPhaTuoi"))return;
+$("#devCards").addEventListener("click",e=>{
+  const a=e.target.closest("[data-auto]");
+  if(a){if(publish("lenh/"+a.dataset.auto,"2",{qos:1}))toast(devName(a.dataset.auto)+" chạy lại tự động");return}
+  if(!e.target.closest("#btnPhaTuoi"))return;
   if(!simOn&&!(client&&client.connected)){toast("Chưa kết nối máy chủ MQTT");return}
-  publish("dieukhien/phatuoi","1",{qos:1});toast("Đã gửi lệnh pha và tưới");if(!simOn)dbEvent("phatuoi",1,"tay");
-  if(simOn){const seq=[["phatuoi",1],["dd",1],["dd",0],["nuoc",1],["nuoc",0],["tuoi",1],["tuoi",0],["phatuoi",0]];seq.forEach(([k,v],i)=>setTimeout(()=>onMessage(T("trangthai/"+k),String(v)),600*(i+1)))}});
+  publish("lenh/phatuoi","1",{qos:1});toast("Đã gửi lệnh pha và tưới");if(!simOn)dbEvent("phatuoi",1,"tay");
+  if(simOn){const seq=[["phatuoi",1],["dd",1],["dd",0],["nuoc",1],["nuoc",0],["tuoi",1],["tuoi",0],["phatuoi",0]];seq.forEach(([k,v],i)=>setTimeout(()=>{devState[k]=v;renderDevs()},600*(i+1)))}});
 $("#devCards").onclick=e=>{const b=e.target.closest(".switch");if(!b)return;const k=b.dataset.dev;
   if(pending[k]!==undefined){toast("Đang chờ Yolo UNO làm xong lệnh trước, không cần bấm lại");return}
   setDev(k,devState[k]?0:1)};
@@ -1175,77 +1153,71 @@ function renderLamp(){
 }
 let lampT=null;
 function lampChanged(){store.set("vdt_lamp",lamp);renderLamp();
-  if(devState.den){clearTimeout(lampT);lampT=setTimeout(()=>publish("den/mau_hex",lampHex(),{qos:1,retain:true}),250)}}
+  if(devState.den){clearTimeout(lampT);lampT=setTimeout(()=>{publish("lenh/mau",lampHex(),{qos:1});publish("lenh/den","1",{qos:1});showLampNow(lampHex())},250)}}
 $("#lampSwatches").addEventListener("click",e=>{const b=e.target.closest(".sw");if(!b)return;lamp.base=b.dataset.c;lampChanged()});
 $("#lampPick").addEventListener("input",e=>{lamp.base=e.target.value;lampChanged()});
 $("#lampBri").addEventListener("input",e=>{lamp.bri=+e.target.value;lampChanged()});
 $("#lampOn").onclick=()=>{if(!simOn&&!(client&&client.connected)){toast("Chưa kết nối máy chủ MQTT");return}
-  publish("den/mau_hex",lampHex(),{qos:1,retain:true});
-  if(devState.den){toast("Đã đổi màu đèn");return}
+  publish("lenh/mau",lampHex(),{qos:1});showLampNow(lampHex());
+  if(devState.den){publish("lenh/den","1",{qos:1});toast("Đã đổi màu đèn");return}
   setTimeout(()=>{if(pending.den===undefined)setDev("den",1)},300)};
 $("#lampOff").onclick=()=>{if(pending.den!==undefined){toast("Đang chờ Yolo UNO làm xong lệnh trước");return}setDev("den",0)};
-function showLampNow(h){$("#lampNow").innerHTML=`<i style="background:${h}"></i>Yolo UNO đã nhận màu ${h}`}
+function showLampNow(h){$("#lampNow").innerHTML=`<i style="background:${h}"></i>Đã gửi màu ${h}`}
 renderLamp();
-$("#btnClock").onclick=()=>{const d=new Date();
-  const v=[d.getFullYear()%100,d.getMonth()+1,d.getDate(),d.getDay()||7,d.getHours(),d.getMinutes(),d.getSeconds()].join(",");
-  if(publish("dongho",v,{qos:1}))toast("Đã gửi giờ "+hhmm(d)+" cho module RTC")};
-function renderMode(){$("#segMode").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)))}
-$("#segMode").onclick=e=>{const b=e.target.closest("button");if(!b)return;mode=b.dataset.mode;store.set("vdt_mode",mode);renderMode();
-  publish("chedo",mode,{qos:1,retain:true});toast(mode==="tudong"?"Đã chuyển sang tự động theo ngưỡng":"Đã chuyển sang thủ công")};
-function fillTh(){$("#thSoilMin").value=th.doamdat_min;$("#thSoilMax").value=th.doamdat_max;$("#thTempMax").value=th.nhietdo_max;$("#thHumMax").value=th.doam_max;$("#thLightMin").value=th.anhsang_min}
-$("#btnSendTh").onclick=()=>{
-  th={doamdat_min:+$("#thSoilMin").value,doamdat_max:+$("#thSoilMax").value,nhietdo_max:+$("#thTempMax").value,doam_max:+$("#thHumMax").value,anhsang_min:+$("#thLightMin").value};
-  if(th.doamdat_min>=th.doamdat_max){toast("Ngưỡng cảnh báo úng phải lớn hơn ngưỡng tưới");return}
-  store.set("vdt_th",th);
-  if(publish("nguong",JSON.stringify(th),{qos:1,retain:true})){sendSimple(["nguong"]);$("#thSent").textContent="Đã gửi lúc "+hhmm(Date.now());toast("Đã gửi ngưỡng")}
-};
-
-/* ================= lịch trình ================= */
-const DAYS=[["1","T2"],["2","T3"],["3","T4"],["4","T5"],["5","T6"],["6","T7"],["7","CN"]];
-$("#schDev").innerHTML=SCH_DEVS.map(d=>`<option value="${d.k}">${d.name}</option>`).join("");
-$("#schDev").onchange=()=>{const pt=$("#schDev").value==="phatuoi";$("#schDur").disabled=pt;$("#schColorWrap").hidden=pt};
-$("#schDays").innerHTML=DAYS.map(([v,l])=>`<label><input type="checkbox" value="${v}" checked><span>${l}</span></label>`).join("");
-const dayText=s=>s.length===7?"Hằng ngày":DAYS.filter(([v])=>s.includes(v)).map(d=>d[1]).join(", ");
+/* ================= hẹn giờ & cài đặt cho Yolo UNO ================= */
 const durText=m=>!m?"theo công thức":m<1?Math.round(m*60)+" giây":m>=60&&m%60===0?(m/60)+" giờ":m>=60?Math.floor(m/60)+" giờ "+Math.round(m%60)+" phút":Number.isInteger(m)?m+" phút":Math.floor(m)+" phút "+Math.round(m%1*60)+" giây";
-function renderSch(){
-  const rows=[...sch].map((x,i)=>({...x,i})).sort((a,b)=>a.gio.localeCompare(b.gio));
-  $("#schBody").innerHTML=rows.length?rows.map(x=>`<tr>
-    <td><button class="switch" role="switch" aria-label="Bật lịch" aria-checked="${!!x.bat}" data-i="${x.i}" data-act="toggle" style="margin:0"></button></td>
-    <td>${devName(x.tb)}${x.auto?' <span class="chip">tự động</span>':""}${x.tb==="den"?` <input type="color" value="${x.color||"#ff1e4b"}" data-i="${x.i}" data-act="color" aria-label="Màu đèn" style="width:34px;height:24px;padding:0;border:1px solid var(--line);border-radius:6px;vertical-align:middle;cursor:pointer">`:""}</td><td class="mono">${x.gio}</td><td>${durText(x.tg)}</td><td>${dayText(x.ngay)}</td>
-    <td><button class="btn small" data-i="${x.i}" data-act="del">Xoá</button></td></tr>`).join("")
-    :`<tr><td colspan="6" style="color:var(--muted)">Chưa có lịch nào. Thêm lịch ở khung phía trên.</td></tr>`;
-}
-$("#schBody").addEventListener("change",e=>{const c=e.target.closest('input[data-act="color"]');if(!c)return;sch[+c.dataset.i].color=c.value;store.set("vdt_sch",sch);$("#schSent").textContent="Lịch đã thay đổi, chưa gửi xuống Yolo UNO."});
-$("#schBody").onclick=e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.i;
-  if(b.dataset.act==="del")sch.splice(i,1);else sch[i].bat=sch[i].bat?0:1;
-  store.set("vdt_sch",sch);renderSch();$("#schSent").textContent="Lịch đã thay đổi, chưa gửi xuống Yolo UNO."};
-$("#btnAddSch").onclick=()=>{
-  const ngay=[...$("#schDays").querySelectorAll("input:checked")].map(i=>i.value).join("");
-  const pt=$("#schDev").value==="phatuoi";const tg=pt?0:+$("#schDur").value;const gio=$("#schTime").value;
-  if(!gio||!ngay||!(pt||tg>0)){toast("Hãy chọn giờ, thời lượng và ít nhất một ngày");return}
-  sch.push({tb:$("#schDev").value,gio,tg,ngay,bat:1,...(pt?{}:{color:$("#schColor").value})});store.set("vdt_sch",sch);renderSch();
-  $("#schSent").textContent="Lịch đã thay đổi, chưa gửi xuống Yolo UNO.";toast("Đã thêm lịch");
-};
 function mauHex(m){const r=m.do+m.trang,g=m.trang,b=m.xanh+m.trang,k=255/Math.max(r,g,b,1);return "#"+[r,g,b].map(v=>pad(Math.round(v*k).toString(16))).join("")}
-function sendSimple(what,retry){
-  const daily=tb=>sch.filter(x=>x.bat&&x.tb===tb&&x.ngay.length===7).sort((a,b)=>a.gio.localeCompare(b.gio));
-  if(what.includes("lich")){
-    const d=daily("den");
-    const lDen=d.map(x=>String(mins(x.gio))).join(",")||"-",lTuoi=daily("phatuoi").map(x=>String(mins(x.gio))).join(",")||"-";
-    pq("lich/den_giay",d.map(x=>Math.max(1,Math.round(x.tg*60))).join(",")||"-",{qos:1,retain:true});
-    pq("lich/den_mau",d.map(x=>x.color||mauHex(RECIPE[controlStage().i].mau)).join(",")||"-",{qos:1,retain:true});
-    pq("lich/den",lDen,{qos:1,retain:true});
-    pq("lich/tuoi",lTuoi,{qos:1,retain:true});
-    if(!retry&&!simOn)watchAck(lTuoi,lDen);
-  }
-  if(what.includes("tuoi")){const m=mixPlan(RECIPE[controlStage().i]);
-    pq("tuoi/giay_dd",String(m.gDd),{qos:1,retain:true});pq("tuoi/giay_nuoc",String(m.gNuoc),{qos:1,retain:true});
-    pq("tuoi/giay_tron",String(m.gTron),{qos:1,retain:true});pq("tuoi/giay_tuoi",String(m.gTuoi),{qos:1,retain:true});}
-  if(what.includes("nguong"))Object.keys(th).forEach(k=>pq("nguong/"+k,String(Math.round(th[k])),{qos:1,retain:true}));
-
+const hm=t=>t?+t.replace(":",""):-1;
+const hmText=v=>v==null||v<0?"Tắt":pad(Math.floor(v/100))+":"+pad(v%100);
+function cdPayload(){return {gio1:cd.on[0]?hm(cd.gio[0]):-1,gio2:cd.on[1]?hm(cd.gio[1]):-1,gio3:cd.on[2]?hm(cd.gio[2]):-1,
+  giay_dd:cd.gDd,giay_nuoc:cd.gNuoc,giay_tron:cd.gTron,giay_tuoi:cd.gTuoi,den_bat:hm(cd.denBat),den_tat:hm(cd.denTat),
+  mau:cd.mau.toLowerCase(),dat_min:cd.datMin,nhiet_max:cd.nhietMax}}
+const CD_ROWS=[["gio1","Tưới lần 1",hmText],["gio2","Tưới lần 2",hmText],["gio3","Tưới lần 3",hmText],
+  ["giay_dd","Bơm dinh dưỡng",v=>v+" giây"],["giay_nuoc","Bơm nước",v=>v+" giây"],["giay_tron","Chờ trộn",v=>v+" giây"],["giay_tuoi","Bơm tưới",v=>v+" giây"],
+  ["den_bat","Đèn bật lúc",hmText],["den_tat","Đèn tắt lúc",hmText],["mau","Màu đèn",v=>`<span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${esc(String(v))};vertical-align:-2px;margin-right:6px;border:1px solid var(--line)"></span>${esc(String(v))}`],
+  ["dat_min","Tưới bù khi đất dưới",v=>v+" %"],["nhiet_max","Bật quạt khi trên",v=>v+" °C"]];
+const cdSame=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();
+function cdAckText(){
+  const want=cdPayload();
+  if(cdMach&&CD_ROWS.every(([k])=>cdSame(want[k],cdMach[k])))return "✓ Yolo UNO đang dùng đúng cài đặt trên web.";
+  if(cdSentAt&&Date.now()-cdSentAt<15000)return "Đang chờ Yolo UNO xác nhận…";
+  if(!cdMach)return "Chưa nhận được cài đặt từ Yolo UNO. Mạch cần chạy chương trình v7 và đang kết nối WiFi.";
+  return cdSentAt?"✗ Yolo UNO chưa dùng đúng cài đặt vừa gửi (các dòng đánh dấu ✗). Kiểm tra WiFi của mạch rồi bấm gửi lại.":"Cài đặt trên web khác với Yolo UNO đang dùng. Bấm “Gửi xuống Yolo UNO” để cập nhật.";
 }
-function schPayload(){return JSON.stringify(sch.map(x=>({tb:x.tb,h:+x.gio.slice(0,2),m:+x.gio.slice(3,5),giay:Math.round(x.tg*60),ngay:x.ngay,bat:x.bat?1:0})))}
-$("#btnSendSch").onclick=()=>{if(publish("lichtrinh",schPayload(),{qos:1,retain:true})){sendSimple(["lich","mau","tuoi"]);$("#schSent").textContent="Đã gửi "+sch.length+" lịch lúc "+hhmm(Date.now())+".";toast("Đã gửi lịch")}};
+function renderCd(){
+  const want=cdPayload(),t=cdAckText(),el=$("#cdAck");
+  el.hidden=!t;el.textContent=t;el.className="msg"+(t.startsWith("✓")?" good":t.startsWith("✗")?" bad":"");
+  $("#cdBody").innerHTML=CD_ROWS.map(([k,n,f])=>{const m=cdMach?cdMach[k]:undefined,ok=m!==undefined&&cdSame(want[k],m);
+    return `<tr><td>${n}</td><td>${f(want[k])}</td><td>${m===undefined?'<span style="color:var(--muted)">—</span>':f(m)}</td><td>${m===undefined?"":ok?'<span style="color:var(--good)">✓</span>':'<span style="color:var(--bad)">✗</span>'}</td></tr>`}).join("");
+}
+function renderClock(){
+  if(gioMach==null){$("#cdClock").textContent="";return}
+  const now=new Date(),pc=now.getHours()*60+now.getMinutes(),mc=Math.floor(gioMach/100)*60+gioMach%100,lech=Math.abs(pc-mc);
+  $("#cdClock").textContent="Giờ trên Yolo UNO: "+hmText(gioMach)+(lech>2&&lech<1438?" · lệch "+lech+" phút so với máy này. Mạch tự lấy giờ từ Internet sau khi khởi động khoảng 1 phút.":" · khớp với giờ máy này.");
+}
+function fillCd(){
+  [1,2,3].forEach(i=>{$("#cdOn"+i).checked=!!cd.on[i-1];$("#cdGio"+i).value=cd.gio[i-1]||""});
+  $("#cdGDd").value=cd.gDd;$("#cdGNuoc").value=cd.gNuoc;$("#cdGTron").value=cd.gTron;$("#cdGTuoi").value=cd.gTuoi;
+  $("#cdDenBat").value=cd.denBat;$("#cdDenTat").value=cd.denTat;$("#cdMau").value=cd.mau;$("#cdDatMin").value=cd.datMin;$("#cdNhietMax").value=cd.nhietMax;
+}
+const clamp=(v,lo,hi,d)=>{v=Math.round(+v);return isNaN(v)?d:Math.max(lo,Math.min(hi,v))};
+function readCd(){
+  cd.on=[1,2,3].map(i=>$("#cdOn"+i).checked&&$("#cdGio"+i).value?1:0);cd.gio=[1,2,3].map(i=>$("#cdGio"+i).value||cd.gio[i-1]);
+  cd.gDd=clamp($("#cdGDd").value,0,300,3);cd.gNuoc=clamp($("#cdGNuoc").value,0,300,10);cd.gTron=clamp($("#cdGTron").value,0,300,20);cd.gTuoi=clamp($("#cdGTuoi").value,1,300,30);
+  cd.denBat=$("#cdDenBat").value||"06:00";cd.denTat=$("#cdDenTat").value||"22:00";cd.mau=$("#cdMau").value;
+  cd.datMin=clamp($("#cdDatMin").value,0,100,40);cd.nhietMax=clamp($("#cdNhietMax").value,10,60,32);
+  store.set("vdt_cd",cd);renderCd();
+}
+$("#v-lichtrinh").addEventListener("change",e=>{if(e.target.closest("input"))readCd()});
+function sendCd(){
+  if(hm(cd.denTat)<hm(cd.denBat)){toast("Giờ tắt đèn phải sau giờ bật đèn");return false}
+  if(!simOn&&!(client&&client.connected)){toast("Chưa kết nối máy chủ MQTT");return false}
+  const p=cdPayload();Object.keys(p).forEach(k=>pq("caidat/"+k,String(p[k]),{qos:1,retain:true}));
+  cdSentAt=Date.now();renderCd();setTimeout(renderCd,15500);
+  if(simOn)setTimeout(()=>{cdMach=Object.assign({},p);renderCd()},800);
+  return true;
+}
+$("#btnSendCd").onclick=()=>{readCd();if(sendCd())toast("Đã gửi cài đặt xuống Yolo UNO")};
 
 /* ================= MQTT ================= */
 let client=null;
@@ -1287,31 +1259,26 @@ function connect(){
   client.on("close",updatePills);client.on("offline",updatePills);
   client.on("error",e=>log("✗","lỗi",e.message||String(e)));
   client.on("message",(t,b)=>{
-    if(simOn&&!/\/(dieukhien\/\w+|chedo|nguong|lichtrinh|test|cay\/\d+\/nhandien)$/.test(t)){setSim(false);toast("Đã nhận dữ liệu thật từ Yolo UNO, dừng mô phỏng")}
+    if(simOn&&!/\/(lenh\/\w+|caidat\/\w+|test|cay\/\d+\/nhandien)$/.test(t)){setSim(false);toast("Đã nhận dữ liệu thật từ Yolo UNO, dừng mô phỏng")}
     onMessage(t,b.toString());
   });
 }
 function onMessage(topic,msg){
   if(!topic.startsWith(cfg.prefix+"/"))return;
   const sub=topic.slice(cfg.prefix.length+1);
-  if(!/^(dieukhien\/|chedo$|nguong$|lichtrinh$)/.test(sub))log("⇠ nhận",topic,msg);
-  if(sub==="cambien"){
+  if(!/^(lenh\/|caidat\/)/.test(sub))log("⇠ nhận",topic,msg);
+  if(sub==="trangthai"||sub==="cambien"){
     let o;try{o=JSON.parse(msg.replace(/\b(None|nan|NaN)\b/g,"null"))}catch(e){return}
-    SENSORS.forEach(s=>{const v=parseFloat(o[s.k]);if(!isNaN(v))latest[s.k]=v});gotData();
-  }else if(SENSORS.some(s=>s.k===sub)){
-    const v=parseFloat(msg);if(!isNaN(v)){latest[sub]=v;gotData()}
-  }else if(sub==="trangthai/tatca"){
-    const v=msg.split(",").map(x=>x.trim()==="1"?1:0);
-    ["quat","nuoc","dd","tuoi","den","phatuoi"].forEach((k,i)=>{if(v.length<=i)return;
-      if(pending[k]!==undefined){if(pending[k]===v[i]){delete pending[k]}else return}
-      devState[k]=v[i]});
-    renderDevs();
-  }else if(sub==="trangthai/mau"){showLampNow(msg.trim());
-  }else if(sub.startsWith("trangthai/")){
-    const k=sub.slice(10);if(k==="phatuoi"&&!simOn){const nv=msg.trim()==="1"?1:0;if(nv!==devState.phatuoi&&db.station)dbEvent("phatuoi",nv,"he_thong")}
-    if(k in devState){const m=msg.trim().toLowerCase();if(pending[k]!==undefined&&sentAt[k])log("⏱","phản hồi "+k,((Date.now()-sentAt[k])/1000).toFixed(1)+" giây");devState[k]=(m==="1"||m==="on")?1:0;delete pending[k];renderDevs()}
-  }else if(sub==="danhan/lich_tuoi"||sub==="danhan/lich_den"){
-    const k=sub.endsWith("tuoi")?"tuoi":"den";if(ack[k]){ack[k].got=msg.trim();if(ack[k].got===ack[k].sent)log("✓","Yolo UNO đã nhận lịch "+(k==="tuoi"?"tưới":"đèn"),fmtMins(msg.trim()))}showAck();
+    SENSORS.forEach(s=>{const v=parseFloat(o[s.k]);if(!isNaN(v))latest[s.k]=v});
+    let ch=false;
+    ["den","quat","nuoc","dd","tuoi","phatuoi"].forEach(k=>{if(o[k]==null)return;const v=+o[k]?1:0;
+      if(pending[k]!==undefined){if(pending[k]!==v)return;if(sentAt[k])log("⏱","phản hồi "+k,((Date.now()-sentAt[k])/1000).toFixed(1)+" giây");delete pending[k]}
+      if(k==="phatuoi"&&v!==devState.phatuoi&&!simOn&&db.station)dbEvent("phatuoi",v,"he_thong");
+      if(devState[k]!==v)ch=true;devState[k]=v});
+    if(o.gio!=null&&!isNaN(+o.gio)){gioMach=+o.gio;renderClock()}
+    if(ch)renderDevs();gotData();
+  }else if(sub==="caidat_mach"){
+    try{cdMach=JSON.parse(msg)}catch(e){return}renderCd();
   }else if(sub==="online"){deviceOnline=msg.trim()==="1";updatePills()}
 }
 function gotData(){lastSeen=Date.now();renderSensors();renderLastSeen();queueHistory();if(!simOn)dbSensor()}
@@ -1324,7 +1291,8 @@ function simStep(){
   sim.doam+=(74-(devState.quat?8:0)-sim.doam)*0.1+(Math.random()-.5)*1.2;
   sim.doamdat+=(devState.tuoi?3.5:-0.6)+(Math.random()-.5)*0.4;sim.doamdat=Math.max(20,Math.min(92,sim.doamdat));
   sim.anhsang=Math.max(0,Math.min(100,(devState.den?55:0)+60*Math.max(0,Math.sin((h-6)/12*Math.PI))+(Math.random()-.5)*4));
-  onMessage(T("cambien"),JSON.stringify({nhietdo:+sim.nhietdo.toFixed(1),doam:Math.round(sim.doam),doamdat:Math.round(sim.doamdat),anhsang:Math.round(sim.anhsang)}));
+  const d=new Date();
+  onMessage(T("trangthai"),JSON.stringify({nhietdo:+sim.nhietdo.toFixed(1),doam:Math.round(sim.doam),doamdat:Math.round(sim.doamdat),anhsang:Math.round(sim.anhsang),...devState,gio:d.getHours()*100+d.getMinutes()}));
 }
 function setSim(on){
   simOn=on;clearInterval(simTimer);
@@ -1349,32 +1317,19 @@ function fillCfg(){
   renderTopics();
 }
 const TOPICS=()=>[
- ["up","cambien",'{"nhietdo":27.5,"doam":72,"doamdat":55,"anhsang":64}',"Gửi cả 4 số đo trong một lần (khuyên dùng)"],
- ["up","nhietdo","27.5","Hoặc gửi riêng nhiệt độ (°C)"],
- ["up","doam","72","Hoặc gửi riêng độ ẩm không khí (%)"],
- ["up","doamdat","55","Hoặc gửi riêng độ ẩm đất (%)"],
- ["up","anhsang","64","Hoặc gửi riêng ánh sáng (%)"],
- ...DEVS.map(d=>["up","trangthai/"+d.k,"1 / 0","Báo lại trạng thái thật của "+d.name.toLowerCase()]),
- ["up","trangthai/tatca","0,1,0,0,1,0","Gửi mỗi 10 giây: trạng thái thật của quạt, bơm nước, bơm dinh dưỡng, bơm tưới, đèn, pha tưới (1 = bật)"],
- ["up","online","1 / 0","Báo đang hoạt động (gửi 1 khi kết nối, đặt 0 làm Last Will)"],
- ...DEVS.map(d=>["down","dieukhien/"+d.k,"1 / 0","Lệnh bật (1) / tắt (0) "+d.name.toLowerCase()]),
- ["down","dieukhien/phatuoi","1","Chạy ngay một lần pha và tưới"],
- ["up","trangthai/phatuoi","1 / 0","Đang (1) / đã xong (0) pha và tưới"],
- ["down","lich/den","1065,300","Giờ bật đèn hằng ngày tính bằng phút từ 0 giờ (17:45 → 1065), cách nhau dấu phẩy (\"-\" nếu không có)"],
- ["down","lich/den_giay","14400,3600","Số giây đèn sáng tương ứng với từng giờ ở trên"],
- ["down","lich/den_mau","#7f66ff,#ffb4a0,#ff2a40","Màu Neopixel tương ứng với từng khung giờ đèn"],
- ["down","lich/tuoi","420,645,870","Giờ pha và tưới hằng ngày, tính bằng phút từ 0 giờ (7:00 → 420)"],
- ["down","tuoi/giay_dd","3","Số giây bơm dinh dưỡng vào bình pha. Có thêm tuoi/giay_nuoc, tuoi/giay_tron, tuoi/giay_tuoi"],
- ["down","dongho","26,10,28,3,20,30,0","Đặt giờ cho module RTC: năm, tháng, ngày, thứ (1 = T2 … 7 = CN), giờ, phút, giây"],
- ["down","nguong/nhietdo_max","30","Bật quạt khi nhiệt độ vượt mức này (chế độ tự động). Có thêm nguong/doam_max, nguong/doamdat_min…"],
- ["down","den/mau_hex","#ffffff","Màu đèn khi bật bằng nút trên webapp (đổi ngay nếu đèn đang bật)"],
- ["up","trangthai/mau","#ffffff","Yolo UNO báo lại màu đèn bật tay vừa nhận"],
- ["down","chedo","thucong / tudong","Chế độ hoạt động (giữ lại – retained)"],
- ["down","nguong",'{"doamdat_min":45,"doamdat_max":70,"nhietdo_max":30,"doam_max":85,"anhsang_min":30}',"Ngưỡng dạng JSON, dành cho bản MicroPython (retained)"],
- ["down","lichtrinh",'[{"tb":"phatuoi","h":7,"m":0,"giay":0,"ngay":"1234567","bat":1}]',"Lịch dạng JSON, dành cho bản MicroPython (retained). ngay: 1=T2 … 7=CN"],
- ["down","den/mau",'{"do":75,"xanh":15,"trang":10}',"Tỉ lệ màu đèn LED theo giai đoạn, % (retained)"],
- ["down","congthuc",'{"gd":3,"ten":"Ra hoa","gio_sang":16,"ec_min":1.4,"ec_max":1.6,"ph_min":5.8,"ph_max":6.2}',"Công thức chăm sóc đang áp dụng (retained)"],
- ["down","cay/1/nhandien",'{"t":1793000000,"kq":"Bệnh phấn trắng","p":0.91}',"Kết quả nhận diện ảnh của cây 1–4 (tuỳ chọn, để hiển thị trên mạch)"]
+ ["up","trangthai",'{"nhietdo":27.5,"doam":72,"doamdat":55,"anhsang":64,"den":1,"quat":0,"nuoc":0,"dd":0,"tuoi":0,"phatuoi":0,"gio":630}',"Gửi mỗi 10 giây và ngay sau mỗi lệnh: 4 số đo, trạng thái thật của các thiết bị (1 = bật) và giờ trên mạch (6:30 → 630)"],
+ ["up","caidat_mach",'{"gio1":700,"gio2":1130,"gio3":1600,"giay_dd":3,…}',"Cài đặt Yolo UNO đang dùng, gửi lại mỗi khi nhận cài đặt mới"],
+ ["up","online","1","Báo mạch vừa kết nối"],
+ ["down","caidat/gio1","700","Giờ tưới lần 1 (7:00 → 700, 16:30 → 1630, -1 = tắt). Có thêm caidat/gio2, caidat/gio3 (retained)"],
+ ["down","caidat/giay_dd","3","Số giây bơm dinh dưỡng mỗi lần. Có thêm caidat/giay_nuoc, caidat/giay_tron, caidat/giay_tuoi (retained)"],
+ ["down","caidat/den_bat","600","Giờ bật đèn hằng ngày. Có thêm caidat/den_tat (retained)"],
+ ["down","caidat/mau","#ffffff","Màu đèn theo lịch (retained)"],
+ ["down","caidat/dat_min","40","Tưới bù khi độ ẩm đất dưới mức này, % (retained)"],
+ ["down","caidat/nhiet_max","32","Bật quạt khi nhiệt độ trên mức này, °C (retained)"],
+ ...DEVS.map(d=>["down","lenh/"+d.k,d.k==="den"||d.k==="quat"?"1 / 0 / 2":"1 / 0","Bật (1) / tắt (0) "+d.name.toLowerCase()+(d.k==="den"||d.k==="quat"?", 2 = về tự động":", tự tắt sau 60 giây")]),
+ ["down","lenh/mau","#ff1e8c","Màu đèn khi bật bằng tay"],
+ ["down","lenh/phatuoi","1","Chạy ngay một lần pha và tưới"],
+ ["down","cay/1/nhandien",'{"t":1793000000,"kq":"Bệnh phấn trắng","p":0.91}',"Kết quả nhận diện ảnh của cây 1–4 (tuỳ chọn)"]
 ];
 function renderTopics(){
   $("#topicBody").innerHTML=TOPICS().map(([d,t,p,m])=>`<tr><td><span class="dir ${d}">${d==="up"?"Yolo UNO → Web":"Web → Yolo UNO"}</span></td>
@@ -1432,9 +1387,9 @@ async function dbSavePhoto(cv,entry,shot){if(!dbOk)return;
     entry.url=url;toast("Đã lưu ảnh lên cơ sở dữ liệu")}catch(e){dbFail(e)}}
 /* cài đặt dùng chung */
 let sharedTimer=null,applyingShared=false;
-const _set=store.set;store.set=(k,v)=>{const r=_set(k,v);if(!applyingShared&&["vdt_sch","vdt_th","vdt_care","vdt_mode"].includes(k)){store_t();clearTimeout(sharedTimer);sharedTimer=setTimeout(dbPushShared,1500)}return r};
+const _set=store.set;store.set=(k,v)=>{const r=_set(k,v);if(!applyingShared&&["vdt_cd","vdt_th","vdt_care"].includes(k)){store_t();clearTimeout(sharedTimer);sharedTimer=setTimeout(dbPushShared,1500)}return r};
 function store_t(){_set("vdt_shared_t",Date.now())}
-async function dbPushShared(){if(!dbOk)return;const {error}=await sb.from("cai_dat").upsert({khoa:"webapp",gia_tri:{sch,th,care,mode,t:store.get("vdt_shared_t",Date.now())},cap_nhat:new Date().toISOString()},{onConflict:"khoa"});if(error)dbFail(error);else{dbSaved++;dbStatus("ok","Đã nối")}}
+async function dbPushShared(){if(!dbOk)return;const {error}=await sb.from("cai_dat").upsert({khoa:"webapp",gia_tri:{cd,th,care,t:store.get("vdt_shared_t",Date.now())},cap_nhat:new Date().toISOString()},{onConflict:"khoa"});if(error)dbFail(error);else{dbSaved++;dbStatus("ok","Đã nối")}}
 /* tải dữ liệu khi mở */
 async function dbLoad(){
   // cây
@@ -1445,9 +1400,9 @@ async function dbLoad(){
   // cài đặt
   const sd=await sb.from("cai_dat").select("*").eq("khoa","webapp").maybeSingle();
   if(sd.data&&sd.data.gia_tri&&(sd.data.gia_tri.t||0)>store.get("vdt_shared_t",0)){const g=sd.data.gia_tri;applyingShared=true;
-    if(g.sch)sch=g.sch;if(g.th)th=g.th;if(g.care)care=Object.assign(care,g.care);if(g.mode)mode=g.mode;
-    _set("vdt_sch",sch);_set("vdt_th",th);_set("vdt_care",care);_set("vdt_mode",mode);_set("vdt_shared_t",g.t);applyingShared=false;
-    renderSch();fillTh();fillCare();renderMode();renderCare()}
+    if(g.cd)cd=Object.assign(cd,g.cd);if(g.th)th=g.th;if(g.care)care=Object.assign(care,g.care);
+    _set("vdt_cd",cd);_set("vdt_th",th);_set("vdt_care",care);_set("vdt_shared_t",g.t);applyingShared=false;
+    fillCd();renderCd();fillCare();renderCare()}
   else if(!sd.data)dbPushShared();
   // lịch sử cảm biến: 24 giờ chi tiết + 7 ngày theo giờ
   const since=new Date(Date.now()-86400000).toISOString();let rows=[];
@@ -1479,7 +1434,7 @@ $("#btnDb").onclick=()=>{db={url:normUrl($("#dbUrl").value)||DBDEF.url,key:$("#d
 
 /* ================= khởi động ================= */
 $("#sampleNote").hidden=!plantsSample;
-renderSensors();renderDevs();renderMode();fillTh();renderSch();fillCfg();renderPlantsAll();renderLastSeen();
+renderSensors();renderDevs();fillCd();renderCd();fillCfg();renderPlantsAll();renderLastSeen();
 fillCare();renderEc();
 if(care.tudong&&care.last!==controlStage().i){applyPlan();autoPending=true}
 renderCare();

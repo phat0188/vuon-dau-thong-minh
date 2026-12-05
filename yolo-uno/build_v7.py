@@ -170,7 +170,7 @@ for v in list(rtc_set): rtc_set.remove(v)
 for n in order: rtc_set.append(vals[n])
 timer(60, iff(EQ(var('chua_dong_bo'), num(1)), chain(
     settime,
-    iff(cmp('GTE', tonum(sched_time(0)), num(2025)), chain(rtc_set, setv('chua_dong_bo', num(0))))
+    iff(AND(cmp('GTE', tonum(sched_time(0)), num(2025)), cmp('LT', tonum(sched_time(4)), num(24))), chain(rtc_set, setv('chua_dong_bo', num(0))))
 )), 0, 2600)
 
 # ================= 4. PHA VÀ TƯỚI =================
