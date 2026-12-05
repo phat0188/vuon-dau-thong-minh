@@ -121,7 +121,7 @@ stmt(start, 'ONSTART', chain(
     # trạng thái
     setv('mau_den', var('mau_lich')), setv('den', num(0)), setv('quat', num(0)),
     setv('tay_den', num(0)), setv('tay_quat', num(0)), setv('dang_pha', num(0)), setv('da_tuoi', num(0)),
-    setv('t_bom', num(0)), setv('t_pha', num(0)), setv('am', num(0)), setv('sang', num(0)), setv('bay_gio', num(0)), setv('nhiet', num(0)), setv('dat', num(0)), setv('lan_tuoi_bu', num(-1800000)), setv('chua_dong_bo', num(1)),
+    setv('t_bom', num(0)), setv('t_pha', num(0)), setv('am', num(0)), setv('sang', num(0)), setv('bay_gio', num(0)), setv('nhiet', num(0)), setv('dat', num(0)), setv('lan_tuoi_bu', num(0)), setv('chua_dong_bo', num(1)),
     conn, pub('online', text('1')), bcast(CAIDAT), onboard2))
 place(start, 0, 0)
 
@@ -137,7 +137,7 @@ bao_thuc = OR(EQ(var('bay_gio'), var('gio1')), EQ(var('bay_gio'), var('gio2')), 
 lich_tuoi = iff(bao_thuc,
                 iff(EQ(var('da_tuoi'), num(0)), chain(setv('da_tuoi', num(1)), bcast(PHA))),
                 setv('da_tuoi', num(0)))
-# b) Tưới bù bằng nước sạch khi đất quá khô (cách nhau ít nhất 30 phút). Đọc 0 % là cảm biến lỗi hoặc rút ra: không tưới
+# b) Tưới bù bằng nước sạch khi đất quá khô (cách nhau ít nhất 30 phút, và không tưới bù trong 30 phút đầu sau khi bật mạch). Đọc 0 % là cảm biến lỗi hoặc rút ra: không tưới
 tuoi_bu = iff(AND(cmp('GT', var('dat'), num(0)), cmp('LT', var('dat'), var('dat_min')), EQ(var('dang_pha'), num(0)),
                   cmp('GT', arith('MINUS', runtime(), var('lan_tuoi_bu')), num(1800000))),
               chain(setv('lan_tuoi_bu', runtime()), bcast(NUOC)))
