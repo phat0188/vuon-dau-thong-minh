@@ -59,10 +59,15 @@ def join(*parts):
     b = blk('text_join'); ET.SubElement(b, q('mutation'), {'items': str(len(parts))})
     for i, p in enumerate(parts): value(b, 'ADD%d' % i, text(p) if isinstance(p, str) else p)
     return b
+def tail(b):
+    while True:
+        n = b.find(q('next'))
+        if n is None: return b
+        b = n.find(q('block'))
 def chain(*bs):
     bs = [b for b in bs if b is not None]
     for a, b in zip(bs, bs[1:]):
-        n = ET.SubElement(a, q('next')); n.append(b)
+        n = ET.SubElement(tail(a), q('next')); n.append(b)
     return bs[0] if bs else None
 def iff(cond, do, els=None):
     b = blk('controls_if')
