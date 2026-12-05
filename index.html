@@ -677,7 +677,7 @@ let hist=store.get("vdt_hist",[]); let simHist=[];
 let devState={den:0,quat:0,nuoc:0,dd:0,tuoi:0,phatuoi:0}; let pending={}; const sentAt={};
 let th=Object.assign({doamdat_min:45,doamdat_max:70,nhietdo_max:30,doam_max:85,anhsang_min:30},store.get("vdt_th",{}));
 let cd=Object.assign({gio:["07:00","11:30","16:00"],on:[1,1,1],gDd:3,gNuoc:10,gTron:20,gTuoi:30,denBat:"06:00",denTat:"22:00",mau:"#ffffff",datMin:40,nhietMax:32},store.get("vdt_cd",{}));
-let cdMach=null,cdSentAt=0,gioMach=null;
+let cdMach=null,cdSentAt=0,gioMach=null,autoCdT=null;
 let simOn=false, simTimer=null;
 const outQ=[];let outT=null;
 function pq(sub,msg,opt){outQ.push([sub,msg,opt]);if(!outT)outT=setInterval(()=>{const m=outQ.shift();if(m)publish(...m);if(!outQ.length){clearInterval(outT);outT=null}},180);return true}
@@ -1213,7 +1213,7 @@ function sendCd(){
   if(hm(cd.denTat)<hm(cd.denBat)){toast("Giờ tắt đèn phải sau giờ bật đèn");return false}
   if(!simOn&&!(client&&client.connected)){toast("Chưa kết nối máy chủ MQTT");return false}
   const p=cdPayload();Object.keys(p).forEach(k=>pq("caidat/"+k,String(p[k]),{qos:1,retain:true}));
-  cdSentAt=Date.now();renderCd();setTimeout(renderCd,15500);
+  cdSentAt=Date.now();if(!cd.daGui){cd.daGui=1;store.set("vdt_cd",cd)}renderCd();setTimeout(renderCd,15500);
   if(simOn)setTimeout(()=>{cdMach=Object.assign({},p);renderCd()},800);
   return true;
 }
@@ -1279,6 +1279,9 @@ function onMessage(topic,msg){
     if(ch)renderDevs();gotData();
   }else if(sub==="caidat_mach"){
     try{cdMach=JSON.parse(msg)}catch(e){return}renderCd();
+    // mạch vừa khởi động lại mà cài đặt khác web: tự gửi bù (chờ 3 giây cho mạch nhận hết tin giữ lại)
+    clearTimeout(autoCdT);autoCdT=setTimeout(()=>{const w=cdPayload();
+      if(cd.daGui&&!simOn&&cdMach&&Date.now()-cdSentAt>60000&&!CD_ROWS.every(([k])=>cdSame(w[k],cdMach[k]))){log("↻","gửi bù cài đặt","Yolo UNO đang dùng cài đặt khác web");sendCd()}},3000);
   }else if(sub==="online"){deviceOnline=msg.trim()==="1";updatePills()}
 }
 function gotData(){lastSeen=Date.now();renderSensors();renderLastSeen();queueHistory();if(!simOn)dbSensor()}

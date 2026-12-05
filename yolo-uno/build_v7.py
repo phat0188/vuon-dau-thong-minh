@@ -120,21 +120,24 @@ stmt(start, 'ONSTART', chain(
     # trạng thái
     setv('mau_den', var('mau_lich')), setv('den', num(0)), setv('quat', num(0)),
     setv('tay_den', num(0)), setv('tay_quat', num(0)), setv('dang_pha', num(0)), setv('da_tuoi', num(0)),
-    setv('t_bom', num(0)), setv('bay_gio', num(0)), setv('nhiet', num(0)), setv('dat', num(0)), setv('lan_tuoi_bu', num(-1800000)), setv('chua_dong_bo', num(1)),
-    conn, pub('online', text('1')), onboard2))
+    setv('t_bom', num(0)), setv('t_pha', num(0)), setv('am', num(0)), setv('sang', num(0)), setv('bay_gio', num(0)), setv('nhiet', num(0)), setv('dat', num(0)), setv('lan_tuoi_bu', num(-1800000)), setv('chua_dong_bo', num(1)),
+    conn, pub('online', text('1')), bcast(CAIDAT), onboard2))
 place(start, 0, 0)
 
 # ================= 2. MỖI 10 GIÂY: TỰ CHĂM SÓC =================
 gio_hien_tai = setv('bay_gio', arith('ADD', arith('MULTIPLY', rtc('GIỜ'), num(100)), rtc('PHÚT')))
-doc_cam_bien = chain(setv('nhiet', blk('uno_sensor_dht20_temp')),
-                     setv('dat', (lambda b: (field(b, 'PIN', 'A1'), b)[1])(blk('uno_sensor_soil'))))
+def light():
+    b = blk('uno_sensor_light'); field(b, 'PIN', 'A0'); r = blk('math_round'); field(r, 'OP', 'ROUND'); return value(r, 'NUM', b)
+# Chỉ đọc cảm biến ở đây (đọc DHT20 ở hai nơi cùng lúc làm chương trình bị treo)
+doc_cam_bien = chain(setv('nhiet', blk('uno_sensor_dht20_temp')), setv('am', blk('uno_sensor_dht20_humid')),
+                     setv('dat', (lambda b: (field(b, 'PIN', 'A1'), b)[1])(blk('uno_sensor_soil'))), setv('sang', light()))
 # a) Lịch tưới kiểu báo thức
 bao_thuc = OR(EQ(var('bay_gio'), var('gio1')), EQ(var('bay_gio'), var('gio2')), EQ(var('bay_gio'), var('gio3')))
 lich_tuoi = iff(bao_thuc,
                 iff(EQ(var('da_tuoi'), num(0)), chain(setv('da_tuoi', num(1)), bcast(PHA))),
                 setv('da_tuoi', num(0)))
-# b) Tưới bù khi đất quá khô (cách nhau ít nhất 30 phút)
-tuoi_bu = iff(AND(cmp('LT', var('dat'), var('dat_min')), EQ(var('dang_pha'), num(0)),
+# b) Tưới bù khi đất quá khô (cách nhau ít nhất 30 phút). Đọc 0 % là cảm biến lỗi hoặc rút ra: không tưới
+tuoi_bu = iff(AND(cmp('GT', var('dat'), num(0)), cmp('LT', var('dat'), var('dat_min')), EQ(var('dang_pha'), num(0)),
                   cmp('GT', arith('MINUS', runtime(), var('lan_tuoi_bu')), num(1800000))),
               chain(setv('lan_tuoi_bu', runtime()), bcast(PHA)))
 # c) Đèn sáng từ giờ bật đến giờ tắt (đến đúng giờ bật hoặc tắt thì bỏ chế độ bật tay)
@@ -155,7 +158,10 @@ quat_tu_dong = iff(EQ(var('tay_quat'), num(0)), chain(
 # e) An toàn: bơm bật tay quá 60 giây thì tự tắt
 an_toan = iff(AND(EQ(var('dang_pha'), num(0)), cmp('GT', arith('MINUS', runtime(), var('t_bom')), num(60000))),
               chain(relay(2, 0), relay(3, 0), relay(4, 0)))
-timer(10, chain(doc_cam_bien, gio_hien_tai, lich_tuoi, tuoi_bu, den_lich, quat_tu_dong, an_toan, bcast(BAO)), 0, 900)
+tong_pha = arith('MULTIPLY', arith('ADD', arith('ADD', var('giay_dd'), var('giay_nuoc')), arith('ADD', arith('ADD', var('giay_tron'), var('giay_tuoi')), num(60))), num(1000))
+pha_qua_lau = iff(AND(EQ(var('dang_pha'), num(1)), cmp('GT', arith('MINUS', runtime(), var('t_pha')), tong_pha)),
+                  chain(relay(2, 0), relay(3, 0), relay(4, 0), setv('dang_pha', num(0))))
+timer(10, chain(doc_cam_bien, gio_hien_tai, lich_tuoi, tuoi_bu, den_lich, quat_tu_dong, an_toan, pha_qua_lau, bcast(BAO)), 0, 900)
 
 # ================= 3. MỖI 60 GIÂY: LẤY GIỜ TỪ INTERNET CHO RTC (đến khi được) =================
 settime = blk('uno_scheduler_set_time'); field(settime, 'GMT', '+7')
@@ -175,7 +181,7 @@ timer(60, iff(EQ(var('chua_dong_bo'), num(1)), chain(
 
 # ================= 4. PHA VÀ TƯỚI =================
 pha = iff(EQ(var('dang_pha'), num(0)), chain(
-    setv('dang_pha', num(1)), bcast(BAO),
+    setv('dang_pha', num(1)), setv('t_pha', runtime()), bcast(BAO),
     relay(3, 1), sleep(var('giay_dd')), relay(3, 0),
     relay(2, 1), sleep(var('giay_nuoc')), relay(2, 0),
     sleep(var('giay_tron')),
@@ -184,10 +190,7 @@ pha = iff(EQ(var('dang_pha'), num(0)), chain(
 on_bcast(PHA, pha, 0, 3200)
 
 # ================= 5. GỬI TRẠNG THÁI VÀ CÀI ĐẶT ĐANG DÙNG =================
-def hum(): return blk('uno_sensor_dht20_humid')
-def light():
-    b = blk('uno_sensor_light'); field(b, 'PIN', 'A0'); r = blk('math_round'); field(r, 'OP', 'ROUND'); return value(r, 'NUM', b)
-trang_thai = join('{"nhietdo":', var('nhiet'), ',"doam":', hum(), ',"doamdat":', var('dat'), ',"anhsang":', light(),
+trang_thai = join('{"nhietdo":', var('nhiet'), ',"doam":', var('am'), ',"doamdat":', var('dat'), ',"anhsang":', var('sang'),
                   ',"den":', var('den'), ',"quat":', var('quat'),
                   ',"nuoc":', relay_state(2), ',"dd":', relay_state(3), ',"tuoi":', relay_state(4),
                   ',"phatuoi":', var('dang_pha'), ',"gio":', var('bay_gio'), '}')
