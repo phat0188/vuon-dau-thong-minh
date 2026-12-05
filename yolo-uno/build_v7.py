@@ -163,7 +163,7 @@ pha_qua_lau = iff(AND(EQ(var('dang_pha'), num(1)), cmp('GT', arith('MINUS', runt
                   chain(relay(2, 0), relay(3, 0), relay(4, 0), setv('dang_pha', num(0))))
 timer(10, chain(doc_cam_bien, gio_hien_tai, lich_tuoi, tuoi_bu, den_lich, quat_tu_dong, an_toan, pha_qua_lau, bcast(BAO)), 0, 900)
 
-# ================= 3. MỖI 60 GIÂY: LẤY GIỜ TỪ INTERNET CHO RTC (đến khi được) =================
+# ================= 3. MỖI 60 GIÂY: BÁO CÀI ĐẶT ĐANG DÙNG, LẤY GIỜ TỪ INTERNET CHO RTC (đến khi được) =================
 settime = blk('uno_scheduler_set_time'); field(settime, 'GMT', '+7')
 rtc_set = blk('pcf8563_settime')
 for name, idx in (('YEAR', 0), ('MONTH', 1), ('DATE', 2), ('HOUR', 4), ('MINUTE', 5), ('SECOND', 6)):
@@ -174,10 +174,10 @@ order = ['YEAR', 'MONTH', 'DATE', 'DAY', 'HOUR', 'MINUTE', 'SECOND']
 vals = {v.get('name'): v for v in rtc_set.findall(q('value'))}
 for v in list(rtc_set): rtc_set.remove(v)
 for n in order: rtc_set.append(vals[n])
-timer(60, iff(EQ(var('chua_dong_bo'), num(1)), chain(
+timer(60, chain(bcast(CAIDAT), iff(EQ(var('chua_dong_bo'), num(1)), chain(
     settime,
     iff(AND(cmp('GTE', tonum(sched_time(0)), num(2025)), cmp('LT', tonum(sched_time(4)), num(24))), chain(rtc_set, setv('chua_dong_bo', num(0))))
-)), 0, 2600)
+))), 0, 2600)
 
 # ================= 4. PHA VÀ TƯỚI =================
 pha = iff(EQ(var('dang_pha'), num(0)), chain(
@@ -208,6 +208,17 @@ for topic, vn in (('gio1', 'gio1'), ('gio2', 'gio2'), ('gio3', 'gio3'),
                   ('den_bat', 'den_bat_luc'), ('den_tat', 'den_tat_luc'), ('dat_min', 'dat_min'), ('nhiet_max', 'nhiet_max')):
     on_topic('caidat/' + topic, chain(setv(vn, tonum(msg())), bcast(CAIDAT)), 2600, y); y += 170
 on_topic('caidat/mau', chain(setv('mau_lich', msg()), bcast(CAIDAT)), 2600, y); y += 170
+
+# Web gửi giờ hiện tại "năm,tháng,ngày,thứ,giờ,phút,giây" để chỉnh module RTC (dự phòng khi không lấy được giờ Internet)
+def lget(i):
+    b = blk('lists_getIndex'); ET.SubElement(b, q('mutation'), {'statement': 'false', 'at': 'true'})
+    field(b, 'MODE', 'GET'); field(b, 'WHERE', 'FROM_START'); value(b, 'VALUE', var('ds_gio')); return value(b, 'AT', num(i))
+split = blk('lists_split'); ET.SubElement(split, q('mutation'), {'mode': 'SPLIT'}); field(split, 'MODE', 'SPLIT')
+value(split, 'INPUT', msg()); value(split, 'DELIM', text(','))
+dat_rtc = blk('pcf8563_settime')
+for i, name in enumerate(['YEAR', 'MONTH', 'DATE', 'DAY', 'HOUR', 'MINUTE', 'SECOND'], 1):
+    value(dat_rtc, name, tonum(lget(i)))
+on_topic('dongho', chain(setv('ds_gio', split), dat_rtc, setv('chua_dong_bo', num(0))), 2600, y)
 
 # ================= 7. NHẬN LỆNH BẬT TẮT TỪ WEB =================
 y = 0

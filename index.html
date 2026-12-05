@@ -677,7 +677,7 @@ let hist=store.get("vdt_hist",[]); let simHist=[];
 let devState={den:0,quat:0,nuoc:0,dd:0,tuoi:0,phatuoi:0}; let pending={}; const sentAt={};
 let th=Object.assign({doamdat_min:45,doamdat_max:70,nhietdo_max:30,doam_max:85,anhsang_min:30},store.get("vdt_th",{}));
 let cd=Object.assign({gio:["07:00","11:30","16:00"],on:[1,1,1],gDd:3,gNuoc:10,gTron:20,gTuoi:30,denBat:"06:00",denTat:"22:00",mau:"#ffffff",datMin:40,nhietMax:32},store.get("vdt_cd",{}));
-let cdMach=null,cdSentAt=0,gioMach=null,autoCdT=null;
+let cdMach=null,cdSentAt=0,gioMach=null,autoCdT=null,clockSentAt=0;
 let simOn=false, simTimer=null;
 const outQ=[];let outT=null;
 function pq(sub,msg,opt){outQ.push([sub,msg,opt]);if(!outT)outT=setInterval(()=>{const m=outQ.shift();if(m)publish(...m);if(!outQ.length){clearInterval(outT);outT=null}},180);return true}
@@ -1193,7 +1193,12 @@ function renderCd(){
 function renderClock(){
   if(gioMach==null){$("#cdClock").textContent="";return}
   const now=new Date(),pc=now.getHours()*60+now.getMinutes(),mc=Math.floor(gioMach/100)*60+gioMach%100,lech=Math.abs(pc-mc);
-  $("#cdClock").textContent="Giờ trên Yolo UNO: "+hmText(gioMach)+(lech>2&&lech<1438?" · lệch "+lech+" phút so với máy này. Mạch tự lấy giờ từ Internet sau khi khởi động khoảng 1 phút.":" · khớp với giờ máy này.");
+  $("#cdClock").textContent="Giờ trên Yolo UNO: "+hmText(gioMach)+(lech>2&&lech<1438?" · lệch "+lech+" phút so với máy này. Web đang mở sẽ tự chỉnh lại giờ cho mạch.":" · khớp với giờ máy này.");
+}
+function sendClock(){
+  if(simOn||!(client&&client.connected))return;
+  const d=new Date();clockSentAt=Date.now();
+  publish("dongho",[d.getFullYear()%100,d.getMonth()+1,d.getDate(),d.getDay()||7,d.getHours(),d.getMinutes(),d.getSeconds()].join(","),{qos:1});
 }
 function fillCd(){
   [1,2,3].forEach(i=>{$("#cdOn"+i).checked=!!cd.on[i-1];$("#cdGio"+i).value=cd.gio[i-1]||""});
@@ -1213,7 +1218,7 @@ function sendCd(){
   if(hm(cd.denTat)<hm(cd.denBat)){toast("Giờ tắt đèn phải sau giờ bật đèn");return false}
   if(!simOn&&!(client&&client.connected)){toast("Chưa kết nối máy chủ MQTT");return false}
   const p=cdPayload();Object.keys(p).forEach(k=>pq("caidat/"+k,String(p[k]),{qos:1,retain:true}));
-  cdSentAt=Date.now();if(!cd.daGui){cd.daGui=1;store.set("vdt_cd",cd)}renderCd();setTimeout(renderCd,15500);
+  sendClock();cdSentAt=Date.now();if(!cd.daGui){cd.daGui=1;store.set("vdt_cd",cd)}renderCd();setTimeout(renderCd,15500);
   if(simOn)setTimeout(()=>{cdMach=Object.assign({},p);renderCd()},800);
   return true;
 }
@@ -1275,7 +1280,9 @@ function onMessage(topic,msg){
       if(pending[k]!==undefined){if(pending[k]!==v)return;if(sentAt[k])log("⏱","phản hồi "+k,((Date.now()-sentAt[k])/1000).toFixed(1)+" giây");delete pending[k]}
       if(k==="phatuoi"&&v!==devState.phatuoi&&!simOn&&db.station)dbEvent("phatuoi",v,"he_thong");
       if(devState[k]!==v)ch=true;devState[k]=v});
-    if(o.gio!=null&&!isNaN(+o.gio)){gioMach=+o.gio;renderClock()}
+    if(o.gio!=null&&!isNaN(+o.gio)){gioMach=+o.gio;renderClock();
+      const n=new Date(),lech=Math.abs(n.getHours()*60+n.getMinutes()-(Math.floor(gioMach/100)*60+gioMach%100));
+      if(lech>2&&lech<1438&&Date.now()-clockSentAt>120000){log("↻","chỉnh giờ Yolo UNO","giờ mạch "+hmText(gioMach));sendClock()}}
     if(ch)renderDevs();gotData();
   }else if(sub==="caidat_mach"){
     try{cdMach=JSON.parse(msg)}catch(e){return}renderCd();
@@ -1331,6 +1338,7 @@ const TOPICS=()=>[
  ["down","caidat/nhiet_max","32","Bật quạt khi nhiệt độ trên mức này, °C (retained)"],
  ...DEVS.map(d=>["down","lenh/"+d.k,d.k==="den"||d.k==="quat"?"1 / 0 / 2":"1 / 0","Bật (1) / tắt (0) "+d.name.toLowerCase()+(d.k==="den"||d.k==="quat"?", 2 = về tự động":", tự tắt sau 60 giây")]),
  ["down","lenh/mau","#ff1e8c","Màu đèn khi bật bằng tay"],
+ ["down","dongho","26,12,5,6,10,30,0","Chỉnh giờ module RTC: năm (2 số), tháng, ngày, thứ (1 = T2 … 7 = CN), giờ, phút, giây. Web tự gửi khi giờ mạch lệch"],
  ["down","lenh/phatuoi","1","Chạy ngay một lần pha và tưới"],
  ["down","cay/1/nhandien",'{"t":1793000000,"kq":"Bệnh phấn trắng","p":0.91}',"Kết quả nhận diện ảnh của cây 1–4 (tuỳ chọn)"]
 ];
