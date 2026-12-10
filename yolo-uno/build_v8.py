@@ -147,11 +147,11 @@ stmt(start, 'ONSTART', chain(
     setv('can_bao_cd', num(0)), led_mach('#0000ff'), None if CHI_BLE else bcast(MANG)))
 place(start, 0, 0)
 
-# '5': kết nối WiFi + MQTT. Không được thì thôi, 60 giây sau thử lại. Chăm sóc và Bluetooth vẫn chạy.
+# '5': chờ 5 giây cho Bluetooth bật xong rồi kết nối WiFi + MQTT. Không được thì 5 phút sau thử lại, và chỉ thử khi không có ai nối Bluetooth.
 conn = blk('uno_mqtt_connect_custom_servers')
 for k, v in (('SERVER', 'broker.emqx.io'), ('PORT', '1883'), ('WIFI', 'TEN_WIFI'), ('PASSWORD', 'MAT_KHAU_WIFI'), ('USERNAME', ''), ('KEY', '')):
     field(conn, k, v)
-if not CHI_BLE: on_bcast(MANG, chain(setv('lan_noi', runtime()), conn, setv('mqtt_ok', num(1)),
+if not CHI_BLE: on_bcast(MANG, chain(setv('lan_noi', runtime()), sleep(num(5)), conn, setv('mqtt_ok', num(1)),
                      pub('online', text('1')), led_mach('#00ff00'), bcast(CAIDAT)), 0, 1000)
 
 # ================= 2. MỖI 10 GIÂY: TỰ CHĂM SÓC =================
@@ -197,9 +197,10 @@ timer(10, chain(doc_cam_bien, gio_hien_tai, lich_tuoi, tuoi_bu, den_lich, quat_t
 # MỖI 1 GIÂY: có cài đặt mới thì báo lên một lần
 timer(1, iff(EQ(var('can_bao_cd'), num(1)), chain(setv('can_bao_cd', num(0)), bcast(CAIDAT))), 0, 2700)
 # ================= 3. MỖI 60 GIÂY: BÁO CÀI ĐẶT, THỬ LẠI WIFI =================
-timer(60, chain(bcast(CAIDAT), None if CHI_BLE else
-                iff(AND(EQ(var('mqtt_ok'), num(0)), cmp('GT', arith('MINUS', runtime(), var('lan_noi')), num(55000))), bcast(MANG))),
-      0, 2900)
+def khong(x): n = blk('logic_negate'); return value(n, 'BOOL', x)
+thu_lai_wifi = iff(AND(EQ(var('mqtt_ok'), num(0)), khong(ble_ok()),
+                       cmp('GT', arith('MINUS', runtime(), var('lan_noi')), num(300000))), bcast(MANG))
+timer(60, chain(bcast(CAIDAT), None if CHI_BLE else thu_lai_wifi), 0, 2900)
 
 # ================= 4. PHA VÀ TƯỚI, TƯỚI BÙ =================
 pha = iff(EQ(var('dang_pha'), num(0)), chain(
