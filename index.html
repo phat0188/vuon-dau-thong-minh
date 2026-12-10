@@ -239,7 +239,7 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
           <path d="M11.5 11c2-1.2 3.8-.4 5.5 1.6 1.7-2 3.5-2.8 5.5-1.6-.9-1.8-2.6-2.7-4-2.8L17 5.5l-1.5 2.7c-1.4.1-3.1 1-4 2.8z" fill="#2f7a3d"/>
           <g fill="#ffe7a3"><circle cx="13.5" cy="16.5" r=".9"/><circle cx="17" cy="15" r=".9"/><circle cx="20.5" cy="16.5" r=".9"/><circle cx="15" cy="20.5" r=".9"/><circle cx="19" cy="20.5" r=".9"/><circle cx="17" cy="24.5" r=".9"/></g>
         </svg>
-        <div><h1>Vườn Dâu Thông Minh</h1><small id="gardenId">Mã vườn: — · web v8.3 (có Bluetooth)</small></div>
+        <div><h1>Vườn Dâu Thông Minh</h1><small id="gardenId">Mã vườn: — · web v8.4 (có Bluetooth)</small></div>
       </div>
       <button class="pill" id="pillBle" type="button" title="Kết nối trực tiếp với Yolo UNO bằng Bluetooth, không cần WiFi"><span class="dot"></span><span>Bluetooth: chạm để kết nối</span></button>
       <span class="pill" id="pillBroker"><span class="dot"></span><span>Đang kết nối…</span></span>
@@ -720,7 +720,7 @@ const mqttOn=()=>mqttAllowed()&&!!(client&&client.connected);
 const linkOk=()=>simOn||bleOn()||mqttOn();
 const linkMsg=()=>linkMode==="ble"?"Chưa kết nối Bluetooth với Yolo UNO":linkMode==="mqtt"?"Chưa kết nối máy chủ MQTT":"Chưa kết nối với Yolo UNO (Bluetooth hoặc máy chủ MQTT)";
 function sendCmd(k,v){
-  if(bleOn()){bleWrite(k+"="+v);return true}
+  if(bleOn()){bleWriteNow(k+"="+v);return true}
   if(simOn||mqttAllowed()){const ok=publish("lenh",k+"="+v,{qos:1});if(ok&&mqttOn())client.publish(T("lenh/"+k),String(v),{qos:1});return ok}   // "lenh" cho v8, "lenh/<ten>" cho v7
   toast(linkMsg());return false;
 }
@@ -1184,9 +1184,9 @@ function setDev(k,want){
   if(simOn){setTimeout(()=>{devState[k]=want;delete pending[k];renderDevs()},400);return}
   let lan=0;
   const cho=()=>{if(pending[k]!==want)return;lan++;
-    if(lan<=2){sendCmd(k,want);log("↻ gửi lại",k,"lần "+(lan+1));setTimeout(cho,5000)}
+    if(lan<=2){sendCmd(k,want);log("↻ gửi lại",k,"lần "+(lan+1));setTimeout(cho,bleOn()?3000:5000)}
     else{delete pending[k];renderDevs();toast(devName(k)+": Yolo UNO chưa phản hồi sau 3 lần gửi. Kiểm tra Bluetooth hoặc WiFi của mạch")}};
-  setTimeout(cho,5000);
+  setTimeout(cho,bleOn()?3000:5000);
 }
 $("#devCards").addEventListener("click",e=>{
   const a=e.target.closest("[data-auto]");
@@ -1211,7 +1211,7 @@ function renderLamp(){
 }
 let lampT=null;
 function lampChanged(){store.set("vdt_lamp",lamp);renderLamp();
-  if(devState.den){clearTimeout(lampT);lampT=setTimeout(()=>{sendCmd("mau",lampHex());sendCmd("den","1");showLampNow(lampHex())},250)}}
+  if(devState.den){clearTimeout(lampT);lampT=setTimeout(()=>{sendCmd("mau",lampHex());showLampNow(lampHex())},400)}}
 $("#lampSwatches").addEventListener("click",e=>{const b=e.target.closest(".sw");if(!b)return;lamp.base=b.dataset.c;lampChanged()});
 $("#lampPick").addEventListener("input",e=>{lamp.base=e.target.value;lampChanged()});
 $("#lampBri").addEventListener("input",e=>{lamp.bri=+e.target.value;lampChanged()});
@@ -1293,22 +1293,31 @@ $("#btnSendCd").onclick=()=>{readCd();if(sendCd())toast("Đã gửi cài đặt 
 // T:nhiệt,ẩm  E:đất,sáng  D:đèn,quạt,nước,dd,tưới,pha,giờ  C1..C5: cài đặt đang dùng  PONG
 const BLE_NUS={service:"6e400001-b5a3-f393-e0a9-e50e24dcca9e",rx:"6e400002-b5a3-f393-e0a9-e50e24dcca9e",tx:"6e400003-b5a3-f393-e0a9-e50e24dcca9e"};
 const BLE_MODES=[{b:1,p:0x15},{b:0,p:0x15}];
+const BLE_GAP=300;   // ms giữa hai tin Bluetooth gửi xuống mạch
 const ble={dev:null,rx:null,tx:null,mode:+store.get("vdt_ble_mode",0)||0,user:false,tries:0,timer:null,wait:{},chain:Promise.resolve(),c:{},ready:false};
 const bleOn=()=>!!(ble.rx&&ble.dev&&ble.dev.gatt&&ble.dev.gatt.connected);
 function bleState(cls,txt,detail){setPill($("#pillBle"),cls,txt);$("#bleState").textContent=detail||txt;
   $("#btnBlePing").disabled=!bleOn();$("#btnBleStop").disabled=!ble.dev}
-function bleWrite(text){
-  ble.chain=ble.chain.then(async()=>{
-    if(!bleOn())return;
+// hàng đợi tin Bluetooth: lệnh bật tắt (gấp) đi trước cài đặt
+const bleQ=[];let blePumping=false,bleGap=0;   // bleGap = số tin gấp đang ở đầu hàng
+function bleWrite(text){bleQ.push(text);blePump();return Promise.resolve()}
+function bleWriteNow(text){bleQ.splice(bleGap,0,text);bleGap++;blePump()}   // chen lên trước cài đặt, vẫn giữ thứ tự giữa các lệnh gấp
+async function blePump(){
+  if(blePumping)return;blePumping=true;
+  while(bleQ.length){
+    const text=bleQ.shift();if(bleGap>0)bleGap--;
+    if(!bleOn()){bleQ.length=0;bleGap=0;break}
     const md=BLE_MODES[ble.mode]||BLE_MODES[0];
     const body=new TextEncoder().encode((md.b?"!":"")+text);
     const data=md.p?new Uint8Array([md.p,...body]):body;
-    try{if(ble.rx.properties.writeWithoutResponse&&ble.rx.writeValueWithoutResponse)await ble.rx.writeValueWithoutResponse(data);else await ble.rx.writeValue(data);
+    // mạch đọc Bluetooth theo nhịp: hai tin quá sát nhau thì tin sau đè tin trước, nên mỗi tin cách nhau BLE_GAP ms
+    try{const ghi=ble.rx.properties.writeWithoutResponse&&ble.rx.writeValueWithoutResponse?ble.rx.writeValueWithoutResponse(data):ble.rx.writeValue(data);
+      await Promise.race([ghi,new Promise((_,r)=>setTimeout(()=>r(new Error("quá 2 giây")),2000))]);
       if(text!=="PING")log("⇢ BT","",text)}
     catch(e){log("✗ BT","gửi lỗi",e.message)}
-    await new Promise(r=>setTimeout(r,40));
-  });
-  return ble.chain;
+    await new Promise(r=>setTimeout(r,BLE_GAP));
+  }
+  blePumping=false;
 }
 function bleExpect(key,ms){return new Promise(res=>{const t=setTimeout(()=>{delete ble.wait[key];res(false)},ms);ble.wait[key]=()=>{clearTimeout(t);delete ble.wait[key];res(true)}})}
 function bleOnNotify(ev){
@@ -1417,7 +1426,7 @@ function publish(sub,msg,opt){
 function connect(){
   if(client){try{client.end(true)}catch(e){}client=null}
   if(!mqttAllowed()){updatePills();return}
-  $("#gardenId").textContent="Mã vườn: "+cfg.prefix+" · web v8.3 (có Bluetooth)";
+  $("#gardenId").textContent="Mã vườn: "+cfg.prefix+" · web v8.4 (có Bluetooth)";
   if(typeof mqtt==="undefined"){setPill($("#pillBroker"),"bad","Không tải được thư viện MQTT");return}
   setPill($("#pillBroker"),"warn","Đang kết nối…");
   const opts={clientId:"web_"+Math.random().toString(16).slice(2,10),reconnectPeriod:4000,connectTimeout:10000,clean:true};
