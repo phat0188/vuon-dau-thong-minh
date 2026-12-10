@@ -1,6 +1,6 @@
 // Lưu trang và thư viện trên máy để mở lại được khi không có Internet (ví dụ trong phòng thi).
 // Có mạng: luôn lấy bản mới nhất. Mất mạng: dùng bản đã lưu.
-const CACHE = "vuon-dau-v8-3";
+const CACHE = "vuon-dau-v8-4";
 const LUU_SAN = [
   "./",
   "./index.html",
