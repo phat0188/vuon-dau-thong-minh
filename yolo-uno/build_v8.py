@@ -198,7 +198,7 @@ timer(10, chain(doc_cam_bien, gio_hien_tai, lich_tuoi, tuoi_bu, den_lich, quat_t
 timer(1, iff(EQ(var('can_bao_cd'), num(1)), chain(setv('can_bao_cd', num(0)), bcast(CAIDAT))), 0, 2700)
 # ================= 3. MỖI 60 GIÂY: BÁO CÀI ĐẶT, THỬ LẠI WIFI =================
 def khong(x): n = blk('logic_negate'); return value(n, 'BOOL', x)
-thu_lai_wifi = iff(AND(EQ(var('mqtt_ok'), num(0)), khong(ble_ok()),
+thu_lai_wifi = None if CHI_BLE else iff(AND(EQ(var('mqtt_ok'), num(0)), khong(ble_ok()),
                        cmp('GT', arith('MINUS', runtime(), var('lan_noi')), num(300000))), bcast(MANG))
 timer(60, chain(bcast(CAIDAT), None if CHI_BLE else thu_lai_wifi), 0, 2900)
 
