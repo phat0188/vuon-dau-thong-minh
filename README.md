@@ -30,7 +30,9 @@ Hệ thống chăm sóc 4 cây dâu tây trồng trên giá thể xơ dừa tron
 | Đường dẫn | Nội dung |
 |---|---|
 | `index.html` | Webapp (một file, không cần cài đặt) |
-| `yolo-uno/vuon_dau_thong_minh_v7.json` | **Chương trình kéo thả bản gọn (v7), dùng với webapp hiện tại.** Nhập project trên app.ohstem.vn. Cần thư viện PCF8563, Relay 4 kênh, NEOPIXEL |
+| `yolo-uno/vuon_dau_thong_minh_v8_bluetooth.json` | **Chương trình v8, dùng với webapp hiện tại: như v7, thêm Bluetooth; không có WiFi mạch vẫn tự chạy.** Nhập project trên app.ohstem.vn |
+| `yolo-uno/build_v8.py` | Script tạo file v8 |
+| `yolo-uno/vuon_dau_thong_minh_v7.json` | Bản v7 (chỉ MQTT). Nhập project trên app.ohstem.vn. Cần thư viện PCF8563, Relay 4 kênh, NEOPIXEL |
 | `yolo-uno/build_v7.py` | Script tạo file v7 |
 | `yolo-uno/vuon_dau_thong_minh.json` | Bản v6 cũ (lịch dạng danh sách), giữ để tham khảo. Không dùng chung với webapp hiện tại |
 | `yolo-uno/vuon_dau_thong_minh_ohstem_iot.json` | Bản dùng Bảng điều khiển IoT của OhStem (kênh V1–V20), không cần webapp |
@@ -48,13 +50,17 @@ Hệ thống chăm sóc 4 cây dâu tây trồng trên giá thể xơ dừa tron
 - Khoá Supabase trong webapp là khoá **anon** (công khai được, đã bật Row Level Security). Không đưa khoá `service_role` vào kho này.
 - Không đưa tên và mật khẩu WiFi lên kho.
 
-## Giao tiếp MQTT (bản v7)
+## Bluetooth (bản v8)
+
+Web dùng Web Bluetooth (Chrome trên Android, Windows) nối thẳng với Yolo UNO qua dịch vụ Nordic UART của OhStem, không cần WiFi. Web ghi byte `0x15` + `!` + `ten=gt` (ví dụ `!gio1=700`), mạch chuyển vào cùng hàm `xu_ly(ten, gt)` với MQTT. Mạch gửi lên các tin ngắn: `T:nhiệt,ẩm`, `E:đất,sáng`, `D:đèn,quạt,nước,dd,tưới,pha,giờ`, `C1`…`C5` (cài đặt đang dùng), `PONG`. Khi đã nối Bluetooth, web gửi lệnh qua Bluetooth; cài đặt gửi cả hai đường. `sw.js` lưu trang trên máy để mở được khi mất mạng.
+
+## Giao tiếp MQTT (bản v7, v8)
 
 | Chiều | Topic (sau `dautay_0k1i15w2/`) | Nội dung |
 |---|---|---|
 | Web → mạch, giữ lại | `caidat/gio1`, `gio2`, `gio3` | Giờ tưới dạng số giờ×100+phút (7:00 → `700`), `-1` = tắt |
 | Web → mạch, giữ lại | `caidat/giay_dd`, `giay_nuoc`, `giay_tron`, `giay_tuoi` | Số giây mỗi bước pha và tưới |
-| Web → mạch, giữ lại | `caidat/den_bat`, `den_tat`, `mau` | Giờ bật, giờ tắt, màu đèn |
+| Web → mạch, giữ lại | `caidat/den_bat`, `den_tat`, `mau_lich` | Giờ bật, giờ tắt, màu đèn (v7 dùng `caidat/mau`) |
 | Web → mạch, giữ lại | `caidat/dat_min`, `nhiet_max` | Ngưỡng tưới bù (%), ngưỡng bật quạt (°C) |
 | Web → mạch | `lenh/den`, `lenh/quat` | `1` bật, `0` tắt, `2` về tự động |
 | Web → mạch | `lenh/nuoc`, `lenh/dd`, `lenh/tuoi` | `1` bật (tự tắt sau 60 giây), `0` tắt |

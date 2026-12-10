@@ -44,6 +44,7 @@ header.top{background:var(--band);color:var(--on-band);position:sticky;top:0;z-i
 .brand small{display:block;opacity:.85;font-size:12px;font-weight:500}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.16);color:var(--on-band);white-space:nowrap}
 .pill .dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.6)}
+button.pill{border:0;cursor:pointer;font-family:inherit}button.pill:hover{background:rgba(255,255,255,.26)}
 .pill.ok .dot{background:#8ff0a6}.pill.bad .dot{background:#ffc2c9}.pill.warn .dot{background:#ffe08a}.pill.sim .dot{background:#bfe0ff}
 nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
 nav.tabs button{font:600 14px var(--f-ui);background:none;border:0;color:rgba(255,255,255,.78);padding:10px 13px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
@@ -240,6 +241,7 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
         </svg>
         <div><h1>Vườn Dâu Thông Minh</h1><small id="gardenId">Mã vườn: —</small></div>
       </div>
+      <button class="pill" id="pillBle" type="button" title="Kết nối trực tiếp với Yolo UNO bằng Bluetooth, không cần WiFi"><span class="dot"></span><span>Bluetooth: chạm để kết nối</span></button>
       <span class="pill" id="pillBroker"><span class="dot"></span><span>Đang kết nối…</span></span>
       <span class="pill" id="pillDevice"><span class="dot"></span><span>Yolo UNO: chưa thấy</span></span>
       <span class="pill" id="pillDb"><span class="dot"></span><span>CSDL: chưa nối</span></span>
@@ -251,7 +253,7 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
       <button role="tab" data-view="nhandien" aria-selected="false">Chụp & nhận diện</button>
       <button role="tab" data-view="dieukhien" aria-selected="false">Điều khiển</button>
       <button role="tab" data-view="lichtrinh" aria-selected="false">Hẹn giờ & cài đặt</button>
-      <button role="tab" data-view="ketnoi" aria-selected="false">Kết nối MQTT</button>
+      <button role="tab" data-view="ketnoi" aria-selected="false">Kết nối</button>
     </nav>
   </div>
 </header>
@@ -514,7 +516,21 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
 
 <!-- KẾT NỐI -->
 <section class="view" id="v-ketnoi" hidden>
-  <div><h2>Kết nối MQTT</h2><p class="lead">Webapp và Yolo UNO cùng kết nối tới một máy chủ MQTT, dùng chung “mã vườn” làm phần đầu của mọi địa chỉ (topic).</p></div>
+  <div><h2>Kết nối</h2><p class="lead">Webapp nói chuyện với Yolo UNO bằng hai đường cùng lúc: <b>Bluetooth</b> (trực tiếp, không cần WiFi, ưu tiên dùng khi đã kết nối) và <b>MQTT</b> qua Internet (dùng khi ở xa).</p></div>
+  <div class="panel" id="blePanel">
+    <div class="bar"><h3 style="margin:0">Bluetooth – không cần WiFi</h3><div class="spacer"></div>
+      <button class="btn primary" id="btnBleConnect">Kết nối Bluetooth</button>
+      <button class="btn" id="btnBlePing" disabled>Kiểm tra (PING)</button>
+      <button class="btn" id="btnBleStop" disabled>Ngắt</button></div>
+    <p class="note" id="bleState" style="margin:10px 0 0">Chưa kết nối.</p>
+    <ul class="note" style="margin:8px 0 0;padding-left:18px">
+      <li>Mở trang bằng <b>Google Chrome</b> trên điện thoại Android hoặc máy tính Windows, bật Bluetooth. iPhone, iPad không dùng được Bluetooth trên web.</li>
+      <li>Bấm “Kết nối Bluetooth”, chọn thiết bị có tên bắt đầu bằng <b>ohstem</b>. Trước đó ngắt Bluetooth của OhStem App với mạch, vì mạch chỉ nhận một thiết bị Bluetooth một lúc.</li>
+      <li>Đèn nhỏ trên mạch: <b>xanh dương</b> = mạch đang chạy, chưa có WiFi (vẫn tự chăm sóc và nói chuyện qua Bluetooth); <b>xanh lá</b> = đã kết nối WiFi và máy chủ MQTT.</li>
+      <li>Khi đã kết nối Bluetooth, lệnh bật tắt và cài đặt đi qua Bluetooth trước; cài đặt vẫn được gửi thêm lên máy chủ MQTT nếu có Internet. Web cũng tự chỉnh giờ cho mạch qua Bluetooth.</li>
+      <li>Mở trang này một lần khi có Internet thì lần sau mở lại được cả khi mất mạng (trang tự lưu trên máy).</li>
+    </ul>
+  </div>
   <div class="grid2">
     <div class="panel">
       <h3>Cài đặt cho webapp</h3>
@@ -678,6 +694,9 @@ let devState={den:0,quat:0,nuoc:0,dd:0,tuoi:0,phatuoi:0}; let pending={}; const 
 let th=Object.assign({doamdat_min:45,doamdat_max:70,nhietdo_max:30,doam_max:85,anhsang_min:30},store.get("vdt_th",{}));
 let cd=Object.assign({gio:["07:00","11:30","16:00"],on:[1,1,1],gDd:3,gNuoc:10,gTron:20,gTuoi:30,denBat:"06:00",denTat:"22:00",mau:"#ffffff",datMin:40,nhietMax:32},store.get("vdt_cd",{}));
 let cdMach=null,cdSentAt=0,gioMach=null,autoCdT=null,clockSentAt=0;
+const mqttOn=()=>!!(client&&client.connected);
+const linkOk=()=>simOn||bleOn()||mqttOn();
+function sendCmd(k,v){if(bleOn()){bleWrite(k+"="+v);return true}return publish("lenh/"+k,String(v),{qos:1})}
 let simOn=false, simTimer=null;
 const outQ=[];let outT=null;
 function pq(sub,msg,opt){outQ.push([sub,msg,opt]);if(!outT)outT=setInterval(()=>{const m=outQ.shift();if(m)publish(...m);if(!outQ.length){clearInterval(outT);outT=null}},180);return true}
@@ -735,7 +754,7 @@ function applyPlan(){
 }
 function sendPlan(){
   const c=controlStage();
-  if(!simOn&&!(client&&client.connected)){autoPending=true;$("#careSent").textContent="Đã tạo cài đặt. Sẽ gửi xuống Yolo UNO ngay khi kết nối được máy chủ.";return false}
+  if(!linkOk()){autoPending=true;$("#careSent").textContent="Đã tạo cài đặt. Sẽ gửi xuống Yolo UNO ngay khi kết nối được (Bluetooth hoặc máy chủ MQTT).";return false}
   sendCd();autoPending=false;
   $("#careSent").textContent="Đã gửi công thức “"+STAGES[c.i].ten+"” xuống Yolo UNO lúc "+hhmm(Date.now())+".";return true;
 }
@@ -1121,21 +1140,21 @@ function renderDevs(){
       <div class="topic">→ ${T("lenh/phatuoi")}</div></div>`;
 }
 function setDev(k,want){
-  if(!simOn&&!(client&&client.connected)){toast("Chưa kết nối máy chủ MQTT");return}
-  pending[k]=want;sentAt[k]=Date.now();renderDevs();publish("lenh/"+k,String(want),{qos:1});if(!simOn)dbEvent(k,want,"tay");
+  if(!linkOk()){toast("Chưa kết nối với Yolo UNO (Bluetooth hoặc máy chủ MQTT)");return}
+  pending[k]=want;sentAt[k]=Date.now();renderDevs();sendCmd(k,want);if(!simOn)dbEvent(k,want,"tay");
   if(simOn){setTimeout(()=>{devState[k]=want;delete pending[k];renderDevs()},400);return}
   let lan=0;
   const cho=()=>{if(pending[k]!==want)return;lan++;
-    if(lan<=2){publish("lenh/"+k,String(want),{qos:1});log("↻ gửi lại","lenh/"+k,"lần "+(lan+1));setTimeout(cho,5000)}
-    else{delete pending[k];renderDevs();toast(devName(k)+": Yolo UNO chưa phản hồi sau 3 lần gửi. Kiểm tra WiFi của mạch")}};
+    if(lan<=2){sendCmd(k,want);log("↻ gửi lại",k,"lần "+(lan+1));setTimeout(cho,5000)}
+    else{delete pending[k];renderDevs();toast(devName(k)+": Yolo UNO chưa phản hồi sau 3 lần gửi. Kiểm tra Bluetooth hoặc WiFi của mạch")}};
   setTimeout(cho,5000);
 }
 $("#devCards").addEventListener("click",e=>{
   const a=e.target.closest("[data-auto]");
-  if(a){if(publish("lenh/"+a.dataset.auto,"2",{qos:1}))toast(devName(a.dataset.auto)+" chạy lại tự động");return}
+  if(a){if(sendCmd(a.dataset.auto,"2"))toast(devName(a.dataset.auto)+" chạy lại tự động");return}
   if(!e.target.closest("#btnPhaTuoi"))return;
-  if(!simOn&&!(client&&client.connected)){toast("Chưa kết nối máy chủ MQTT");return}
-  publish("lenh/phatuoi","1",{qos:1});toast("Đã gửi lệnh pha và tưới");if(!simOn)dbEvent("phatuoi",1,"tay");
+  if(!linkOk()){toast("Chưa kết nối với Yolo UNO (Bluetooth hoặc máy chủ MQTT)");return}
+  sendCmd("phatuoi","1");toast("Đã gửi lệnh pha và tưới");if(!simOn)dbEvent("phatuoi",1,"tay");
   if(simOn){const seq=[["phatuoi",1],["dd",1],["dd",0],["nuoc",1],["nuoc",0],["tuoi",1],["tuoi",0],["phatuoi",0]];seq.forEach(([k,v],i)=>setTimeout(()=>{devState[k]=v;renderDevs()},600*(i+1)))}});
 $("#devCards").onclick=e=>{const b=e.target.closest(".switch");if(!b)return;const k=b.dataset.dev;
   if(pending[k]!==undefined){toast("Đang chờ Yolo UNO làm xong lệnh trước, không cần bấm lại");return}
@@ -1153,13 +1172,13 @@ function renderLamp(){
 }
 let lampT=null;
 function lampChanged(){store.set("vdt_lamp",lamp);renderLamp();
-  if(devState.den){clearTimeout(lampT);lampT=setTimeout(()=>{publish("lenh/mau",lampHex(),{qos:1});publish("lenh/den","1",{qos:1});showLampNow(lampHex())},250)}}
+  if(devState.den){clearTimeout(lampT);lampT=setTimeout(()=>{sendCmd("mau",lampHex());sendCmd("den","1");showLampNow(lampHex())},250)}}
 $("#lampSwatches").addEventListener("click",e=>{const b=e.target.closest(".sw");if(!b)return;lamp.base=b.dataset.c;lampChanged()});
 $("#lampPick").addEventListener("input",e=>{lamp.base=e.target.value;lampChanged()});
 $("#lampBri").addEventListener("input",e=>{lamp.bri=+e.target.value;lampChanged()});
-$("#lampOn").onclick=()=>{if(!simOn&&!(client&&client.connected)){toast("Chưa kết nối máy chủ MQTT");return}
-  publish("lenh/mau",lampHex(),{qos:1});showLampNow(lampHex());
-  if(devState.den){publish("lenh/den","1",{qos:1});toast("Đã đổi màu đèn");return}
+$("#lampOn").onclick=()=>{if(!linkOk()){toast("Chưa kết nối với Yolo UNO (Bluetooth hoặc máy chủ MQTT)");return}
+  sendCmd("mau",lampHex());showLampNow(lampHex());
+  if(devState.den){sendCmd("den","1");toast("Đã đổi màu đèn");return}
   setTimeout(()=>{if(pending.den===undefined)setDev("den",1)},300)};
 $("#lampOff").onclick=()=>{if(pending.den!==undefined){toast("Đang chờ Yolo UNO làm xong lệnh trước");return}setDev("den",0)};
 function showLampNow(h){$("#lampNow").innerHTML=`<i style="background:${h}"></i>Đã gửi màu ${h}`}
@@ -1171,10 +1190,10 @@ const hm=t=>t?+t.replace(":",""):-1;
 const hmText=v=>v==null||v<0?"Tắt":pad(Math.floor(v/100))+":"+pad(v%100);
 function cdPayload(){return {gio1:cd.on[0]?hm(cd.gio[0]):-1,gio2:cd.on[1]?hm(cd.gio[1]):-1,gio3:cd.on[2]?hm(cd.gio[2]):-1,
   giay_dd:cd.gDd,giay_nuoc:cd.gNuoc,giay_tron:cd.gTron,giay_tuoi:cd.gTuoi,den_bat:hm(cd.denBat),den_tat:hm(cd.denTat),
-  mau:cd.mau.toLowerCase(),dat_min:cd.datMin,nhiet_max:cd.nhietMax}}
+  mau_lich:cd.mau.toLowerCase(),dat_min:cd.datMin,nhiet_max:cd.nhietMax}}
 const CD_ROWS=[["gio1","Tưới lần 1",hmText],["gio2","Tưới lần 2",hmText],["gio3","Tưới lần 3",hmText],
   ["giay_dd","Bơm dinh dưỡng",v=>v+" giây"],["giay_nuoc","Bơm nước",v=>v+" giây"],["giay_tron","Chờ trộn",v=>v+" giây"],["giay_tuoi","Bơm tưới",v=>v+" giây"],
-  ["den_bat","Đèn bật lúc",hmText],["den_tat","Đèn tắt lúc",hmText],["mau","Màu đèn",v=>`<span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${esc(String(v))};vertical-align:-2px;margin-right:6px;border:1px solid var(--line)"></span>${esc(String(v))}`],
+  ["den_bat","Đèn bật lúc",hmText],["den_tat","Đèn tắt lúc",hmText],["mau_lich","Màu đèn",v=>`<span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${esc(String(v))};vertical-align:-2px;margin-right:6px;border:1px solid var(--line)"></span>${esc(String(v))}`],
   ["dat_min","Tưới bù khi đất dưới",v=>v+" %"],["nhiet_max","Bật quạt khi trên",v=>v+" °C"]];
 const cdSame=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();
 function cdAckText(){
@@ -1196,9 +1215,11 @@ function renderClock(){
   $("#cdClock").textContent="Giờ trên Yolo UNO: "+hmText(gioMach)+(lech>2&&lech<1438?" · lệch "+lech+" phút so với máy này. Web đang mở sẽ tự chỉnh lại giờ cho mạch.":" · khớp với giờ máy này.");
 }
 function sendClock(){
-  if(simOn||!(client&&client.connected))return;
+  if(simOn||!(bleOn()||mqttOn()))return;
   const d=new Date();clockSentAt=Date.now();
-  publish("dongho",[d.getFullYear()%100,d.getMonth()+1,d.getDate(),d.getDay()||7,d.getHours(),d.getMinutes(),d.getSeconds()].join(","),{qos:1});
+  const ngay=[d.getFullYear()%100,d.getMonth()+1,d.getDate(),d.getDay()||7].join(","),gio=[d.getHours(),d.getMinutes(),d.getSeconds()].join(",");
+  if(bleOn()){bleWrite("dn="+ngay);bleWrite("dg="+gio)}
+  if(mqttOn())publish("dongho",ngay+","+gio,{qos:1});
 }
 function fillCd(){
   [1,2,3].forEach(i=>{$("#cdOn"+i).checked=!!cd.on[i-1];$("#cdGio"+i).value=cd.gio[i-1]||""});
@@ -1216,13 +1237,105 @@ function readCd(){
 $("#v-lichtrinh").addEventListener("change",e=>{if(e.target.closest("input"))readCd()});
 function sendCd(){
   if(hm(cd.denTat)<hm(cd.denBat)){toast("Giờ tắt đèn phải sau giờ bật đèn");return false}
-  if(!simOn&&!(client&&client.connected)){toast("Chưa kết nối máy chủ MQTT");return false}
-  const p=cdPayload();Object.keys(p).forEach(k=>pq("caidat/"+k,String(p[k]),{qos:1,retain:true}));
+  if(!linkOk()){toast("Chưa kết nối với Yolo UNO (Bluetooth hoặc máy chủ MQTT)");return false}
+  const p=cdPayload();
+  if(bleOn())Object.keys(p).forEach(k=>bleWrite(k+"="+p[k]));
+  if(mqttOn()){Object.keys(p).forEach(k=>pq("caidat/"+k,String(p[k]),{qos:1,retain:true}));pq("caidat/mau",String(p.mau_lich),{qos:1,retain:true})}
   sendClock();cdSentAt=Date.now();if(!cd.daGui){cd.daGui=1;store.set("vdt_cd",cd)}renderCd();setTimeout(renderCd,15500);
   if(simOn)setTimeout(()=>{cdMach=Object.assign({},p);renderCd()},800);
   return true;
 }
 $("#btnSendCd").onclick=()=>{readCd();if(sendCd())toast("Đã gửi cài đặt xuống Yolo UNO")};
+
+/* ================= BLUETOOTH (Nordic UART của OhStem, giống dự án KHKT số 1) ================= */
+// Web ghi: byte 0x15 + "!" + "ten=gt" (giống màn hình Gamepad của OhStem App). Mạch gửi lên các tin ngắn:
+// T:nhiệt,ẩm  E:đất,sáng  D:đèn,quạt,nước,dd,tưới,pha,giờ  C1..C5: cài đặt đang dùng  PONG
+const BLE_NUS={service:"6e400001-b5a3-f393-e0a9-e50e24dcca9e",rx:"6e400002-b5a3-f393-e0a9-e50e24dcca9e",tx:"6e400003-b5a3-f393-e0a9-e50e24dcca9e"};
+const BLE_MODES=[{b:1,p:0x15},{b:0,p:0x15}];
+const ble={dev:null,rx:null,tx:null,mode:+store.get("vdt_ble_mode",0)||0,user:false,tries:0,timer:null,wait:{},chain:Promise.resolve(),c:{},ready:false};
+const bleOn=()=>!!(ble.rx&&ble.dev&&ble.dev.gatt&&ble.dev.gatt.connected);
+function bleState(cls,txt,detail){setPill($("#pillBle"),cls,txt);$("#bleState").textContent=detail||txt;
+  $("#btnBlePing").disabled=!bleOn();$("#btnBleStop").disabled=!ble.dev}
+function bleWrite(text){
+  ble.chain=ble.chain.then(async()=>{
+    if(!bleOn())return;
+    const md=BLE_MODES[ble.mode]||BLE_MODES[0];
+    const body=new TextEncoder().encode((md.b?"!":"")+text);
+    const data=md.p?new Uint8Array([md.p,...body]):body;
+    try{if(ble.rx.properties.writeWithoutResponse&&ble.rx.writeValueWithoutResponse)await ble.rx.writeValueWithoutResponse(data);else await ble.rx.writeValue(data);
+      if(text!=="PING")log("⇢ BT","",text)}
+    catch(e){log("✗ BT","gửi lỗi",e.message)}
+    await new Promise(r=>setTimeout(r,40));
+  });
+  return ble.chain;
+}
+function bleExpect(key,ms){return new Promise(res=>{const t=setTimeout(()=>{delete ble.wait[key];res(false)},ms);ble.wait[key]=()=>{clearTimeout(t);delete ble.wait[key];res(true)}})}
+function bleOnNotify(ev){
+  new TextDecoder().decode(ev.target.value).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).forEach(bleMsg);
+}
+function bleMsg(m){
+  if(ble.wait[m]){ble.wait[m]();return}
+  const r=/^([A-Z]\d?):(.*)$/.exec(m);if(!r){log("⇠ BT","",m);return}
+  if(simOn){setSim(false);toast("Đã nhận dữ liệu thật qua Bluetooth, dừng mô phỏng")}
+  const k=r[1],v=r[2].split(",").map(x=>x.trim());deviceOnline=true;
+  if(k==="T"){const a=parseFloat(v[0]),b=parseFloat(v[1]);if(!isNaN(a))latest.nhietdo=a;if(!isNaN(b))latest.doam=b}
+  else if(k==="E"){const a=parseFloat(v[0]),b=parseFloat(v[1]);if(!isNaN(a))latest.doamdat=a;if(!isNaN(b))latest.anhsang=b}
+  else if(k==="D"){log("⇠ BT","trạng thái",m.slice(2));applyState({den:v[0],quat:v[1],nuoc:v[2],dd:v[3],tuoi:v[4],phatuoi:v[5],gio:v[6]});updatePills()}
+  else if(k==="C1"){ble.c.gio1=+v[0];ble.c.gio2=+v[1];ble.c.gio3=+v[2]}
+  else if(k==="C2"){ble.c.giay_dd=+v[0];ble.c.giay_nuoc=+v[1];ble.c.giay_tron=+v[2];ble.c.giay_tuoi=+v[3]}
+  else if(k==="C3"){ble.c.den_bat=+v[0];ble.c.den_tat=+v[1]}
+  else if(k==="C4"){ble.c.dat_min=+v[0];ble.c.nhiet_max=+v[1]}
+  else if(k==="C5"){ble.c.mau_lich=r[2].trim();log("⇠ BT","cài đặt mạch đang dùng","");gotCdMach(Object.assign({},ble.c))}
+}
+async function bleOpen(){
+  bleState("warn","Bluetooth: đang kết nối…");
+  const server=await ble.dev.gatt.connect();
+  const svc=await server.getPrimaryService(BLE_NUS.service);
+  ble.rx=await svc.getCharacteristic(BLE_NUS.rx);ble.tx=await svc.getCharacteristic(BLE_NUS.tx);
+  await ble.tx.startNotifications();ble.tx.addEventListener("characteristicvaluechanged",bleOnNotify);
+  ble.tries=0;clearTimeout(ble.timer);
+  try{await ble.rx.writeValue(new Uint8Array([0x13]))}catch(e){}   // thoát chế độ dòng lệnh nếu mạch lỡ bật
+  await new Promise(r=>setTimeout(r,300));
+  // dò kiểu đóng gói tin: gửi PING, chờ PONG
+  let ok=false;const order=[ble.mode,...BLE_MODES.map((_,i)=>i).filter(i=>i!==ble.mode)];
+  for(const i of order){if(!bleOn())break;ble.mode=i;const w=bleExpect("PONG",1500);bleWrite("PING");if(await w){ok=true;store.set("vdt_ble_mode",i);break}}
+  if(!ok){bleState("warn","Bluetooth: đã nối, mạch chưa trả lời","Đã kết nối Bluetooth nhưng mạch chưa trả lời PING. Kiểm tra mạch đã nạp chương trình v8 (có Bluetooth) chưa.");return}
+  bleState("ok","Bluetooth: đã kết nối","Đã kết nối "+(ble.dev.name||"Yolo UNO")+" qua Bluetooth. Lệnh và cài đặt sẽ đi qua Bluetooth.");
+  log("✓ BT","kết nối",ble.dev.name||"");updatePills();
+  bleWrite("hoi=1");sendClock();
+  if(autoPending&&sendPlan())toast("Đã gửi công thức chăm sóc mới xuống Yolo UNO");
+}
+function bleDrop(){
+  ble.rx=ble.tx=null;
+  if(ble.user){bleState("","Bluetooth: chạm để kết nối","Đã ngắt Bluetooth.");return}
+  bleState("warn","Bluetooth: mất kết nối, đang nối lại…");log("✗ BT","mất kết nối","đang nối lại");
+  clearTimeout(ble.timer);const wait=Math.min(1000*Math.pow(2,ble.tries),15000);ble.tries++;
+  ble.timer=setTimeout(async()=>{if(ble.user||!ble.dev||bleOn())return;try{await bleOpen()}catch(e){bleDrop()}},wait);
+}
+function bleUse(d){if(ble.dev&&ble.dev!==d){try{ble.dev.removeEventListener("gattserverdisconnected",bleDrop)}catch(e){}}ble.dev=d;d.addEventListener("gattserverdisconnected",bleDrop)}
+async function bleConnect(){
+  if(!navigator.bluetooth){bleState("bad","Bluetooth: trình duyệt không hỗ trợ","Trình duyệt này không hỗ trợ Bluetooth trên web. Hãy mở trang bằng Google Chrome trên Android hoặc máy tính Windows.");toast("Hãy mở trang bằng Chrome trên Android hoặc Windows để dùng Bluetooth");return}
+  if(bleOn()){toast("Bluetooth đang kết nối");return}
+  ble.user=false;
+  try{
+    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"ohstem"},{namePrefix:"OhStem"},{namePrefix:"Ohstem"},{namePrefix:"yolo"},{namePrefix:"Yolo"},{services:[BLE_NUS.service]}],optionalServices:[BLE_NUS.service]});
+    bleUse(d);await bleOpen();
+  }catch(e){
+    if(e&&e.name==="NotFoundError")bleState("","Bluetooth: chạm để kết nối","Chưa chọn thiết bị.");
+    else{bleState("bad","Bluetooth: lỗi kết nối","Lỗi Bluetooth: "+(e&&e.message||e));log("✗ BT","lỗi",e&&e.message||String(e))}
+  }
+}
+async function bleAutoReconnect(){   // mở lại trang: thử nối lại thiết bị đã cho phép trước đó (Chrome có hỗ trợ)
+  if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return;
+  try{const ds=await navigator.bluetooth.getDevices();const d=ds.find(x=>/^(ohstem|yolo)/i.test(x.name||""))||ds[0];if(!d)return;
+    bleUse(d);await Promise.race([bleOpen(),new Promise((_,r)=>setTimeout(()=>r(new Error("hết thời gian")),8000))]);
+  }catch(e){ble.rx=null;bleState("","Bluetooth: chạm để kết nối","Chưa tự nối lại được, bấm “Kết nối Bluetooth”.")}
+}
+$("#pillBle").onclick=bleConnect;$("#btnBleConnect").onclick=bleConnect;
+$("#btnBleStop").onclick=()=>{ble.user=true;clearTimeout(ble.timer);if(bleOn())ble.dev.gatt.disconnect();else bleDrop()};
+$("#btnBlePing").onclick=async()=>{const r=[];for(let k=0;k<5;k++){const t0=performance.now();const w=bleExpect("PONG",1500);bleWrite("PING");if(await w)r.push(performance.now()-t0);await new Promise(x=>setTimeout(x,120))}
+  const t=r.length?`Mạch trả lời ${r.length}/5 lần, trung bình ${Math.round(r.reduce((a,b)=>a+b,0)/r.length)} ms`:"Mạch không trả lời PING";$("#bleState").textContent=t;toast(t)};
+if(!navigator.bluetooth)bleState("","Bluetooth: không hỗ trợ","Trình duyệt này không hỗ trợ Bluetooth trên web. Dùng Google Chrome trên Android hoặc máy tính Windows.");
 
 /* ================= MQTT ================= */
 let client=null;
@@ -1275,21 +1388,28 @@ function onMessage(topic,msg){
   if(sub==="trangthai"||sub==="cambien"){
     let o;try{o=JSON.parse(msg.replace(/\b(None|nan|NaN)\b/g,"null"))}catch(e){return}
     SENSORS.forEach(s=>{const v=parseFloat(o[s.k]);if(!isNaN(v))latest[s.k]=v});
-    let ch=false;
-    ["den","quat","nuoc","dd","tuoi","phatuoi"].forEach(k=>{if(o[k]==null)return;const v=+o[k]?1:0;
-      if(pending[k]!==undefined){if(pending[k]!==v)return;if(sentAt[k])log("⏱","phản hồi "+k,((Date.now()-sentAt[k])/1000).toFixed(1)+" giây");delete pending[k]}
-      if(k==="phatuoi"&&v!==devState.phatuoi&&!simOn&&db.station)dbEvent("phatuoi",v,"he_thong");
-      if(devState[k]!==v)ch=true;devState[k]=v});
-    if(o.gio!=null&&!isNaN(+o.gio)){gioMach=+o.gio;renderClock();
-      const n=new Date(),lech=Math.abs(n.getHours()*60+n.getMinutes()-(Math.floor(gioMach/100)*60+gioMach%100));
-      if(lech>2&&lech<1438&&Date.now()-clockSentAt>120000){log("↻","chỉnh giờ Yolo UNO","giờ mạch "+hmText(gioMach));sendClock()}}
-    if(ch)renderDevs();gotData();
+    applyState(o);
   }else if(sub==="caidat_mach"){
-    try{cdMach=JSON.parse(msg)}catch(e){return}renderCd();
-    // mạch vừa khởi động lại mà cài đặt khác web: tự gửi bù (chờ 3 giây cho mạch nhận hết tin giữ lại)
-    clearTimeout(autoCdT);autoCdT=setTimeout(()=>{const w=cdPayload();
-      if(cd.daGui&&!simOn&&cdMach&&Date.now()-cdSentAt>60000&&!CD_ROWS.every(([k])=>cdSame(w[k],cdMach[k]))){log("↻","gửi bù cài đặt","Yolo UNO đang dùng cài đặt khác web");sendCd()}},3000);
+    let o;try{o=JSON.parse(msg)}catch(e){return}gotCdMach(o);
   }else if(sub==="online"){deviceOnline=msg.trim()==="1";updatePills()}
+}
+function applyState(o){
+  let ch=false;
+  ["den","quat","nuoc","dd","tuoi","phatuoi"].forEach(k=>{if(o[k]==null)return;const v=+o[k]?1:0;
+    if(pending[k]!==undefined){if(pending[k]!==v)return;if(sentAt[k])log("⏱","phản hồi "+k,((Date.now()-sentAt[k])/1000).toFixed(1)+" giây");delete pending[k]}
+    if(k==="phatuoi"&&v!==devState.phatuoi&&!simOn&&db.station)dbEvent("phatuoi",v,"he_thong");
+    if(devState[k]!==v)ch=true;devState[k]=v});
+  if(o.gio!=null&&!isNaN(+o.gio)){gioMach=+o.gio;renderClock();
+    const n=new Date(),lech=Math.abs(n.getHours()*60+n.getMinutes()-(Math.floor(gioMach/100)*60+gioMach%100));
+    if(lech>2&&lech<1438&&Date.now()-clockSentAt>120000){log("↻","chỉnh giờ Yolo UNO","giờ mạch "+hmText(gioMach));sendClock()}}
+  if(ch)renderDevs();gotData();
+}
+function gotCdMach(o){
+  if(o.mau!==undefined&&o.mau_lich===undefined)o.mau_lich=o.mau;   // mạch bản v7
+  cdMach=o;renderCd();
+  // mạch vừa khởi động lại mà cài đặt khác web: tự gửi bù (chờ 3 giây cho mạch nhận hết tin giữ lại)
+  clearTimeout(autoCdT);autoCdT=setTimeout(()=>{const w=cdPayload();
+    if(cd.daGui&&!simOn&&cdMach&&Date.now()-cdSentAt>60000&&!CD_ROWS.every(([k])=>cdSame(w[k],cdMach[k]))){log("↻","gửi bù cài đặt","Yolo UNO đang dùng cài đặt khác web");sendCd()}},3000);
 }
 function gotData(){lastSeen=Date.now();renderSensors();renderLastSeen();queueHistory();if(!simOn)dbSensor()}
 
@@ -1333,7 +1453,7 @@ const TOPICS=()=>[
  ["down","caidat/gio1","700","Giờ tưới lần 1 (7:00 → 700, 16:30 → 1630, -1 = tắt). Có thêm caidat/gio2, caidat/gio3 (retained)"],
  ["down","caidat/giay_dd","3","Số giây bơm dinh dưỡng mỗi lần. Có thêm caidat/giay_nuoc, caidat/giay_tron, caidat/giay_tuoi (retained)"],
  ["down","caidat/den_bat","600","Giờ bật đèn hằng ngày. Có thêm caidat/den_tat (retained)"],
- ["down","caidat/mau","#ffffff","Màu đèn theo lịch (retained)"],
+ ["down","caidat/mau_lich","#ffffff","Màu đèn theo lịch (retained). Bản v7 dùng caidat/mau"],
  ["down","caidat/dat_min","40","Tưới bù khi độ ẩm đất dưới mức này, % (retained)"],
  ["down","caidat/nhiet_max","32","Bật quạt khi nhiệt độ trên mức này, °C (retained)"],
  ...DEVS.map(d=>["down","lenh/"+d.k,d.k==="den"||d.k==="quat"?"1 / 0 / 2":"1 / 0","Bật (1) / tắt (0) "+d.name.toLowerCase()+(d.k==="den"||d.k==="quat"?", 2 = về tự động":", tự tắt sau 60 giây")]),
@@ -1445,7 +1565,8 @@ $("#btnDb").onclick=()=>{db={url:normUrl($("#dbUrl").value)||DBDEF.url,key:$("#d
 
 /* ================= khởi động ================= */
 $("#sampleNote").hidden=!plantsSample;
-renderSensors();renderDevs();fillCd();renderCd();fillCfg();renderPlantsAll();renderLastSeen();
+renderSensors();renderDevs();fillCd();renderCd();fillCfg();bleAutoReconnect();
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});renderPlantsAll();renderLastSeen();
 fillCare();renderEc();
 if(care.tudong&&care.last!==controlStage().i){applyPlan();autoPending=true}
 renderCare();
