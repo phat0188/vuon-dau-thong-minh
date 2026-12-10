@@ -165,7 +165,7 @@ doc_cam_bien = chain(setv('nhiet', blk('uno_sensor_dht20_temp')), setv('am', blk
 # a) Lịch tưới kiểu báo thức
 bao_thuc = OR(EQ(var('gio'), var('gio1')), EQ(var('gio'), var('gio2')), EQ(var('gio'), var('gio3')))
 lich_tuoi = iff(bao_thuc,
-                iff(EQ(var('da_tuoi'), num(0)), chain(setv('da_tuoi', num(1)), bcast(PHA))),
+                iff(EQ(var('da_tuoi'), num(0)), chain(setv('da_tuoi', num(1)), setv('bu', num(0)), bcast(PHA))),
                 setv('da_tuoi', num(0)))
 # b) Tưới bù bằng nước sạch khi đất quá khô (cách nhau ít nhất 30 phút, không tưới bù trong 30 phút đầu sau khi bật). Đọc 0 % là cảm biến lỗi: không tưới
 tuoi_bu = iff(AND(cmp('GT', var('dat'), num(0)), cmp('LT', var('dat'), var('dat_min')), EQ(var('dang_pha'), num(0)),
@@ -233,7 +233,7 @@ gui_cd = iff(OR(EQ(var('bao_cd'), num(1)), cmp('LT', rtc('GIÂY'), num(10))), ch
 # ================= MỖI 10 GIÂY: tự chăm sóc, báo trạng thái; có cài đặt mới (hoặc mỗi phút một lần) thì báo cài đặt; mất WiFi thì 5 phút thử lại =================
 thu_lai_wifi = None if CHI_BLE else iff(AND(EQ(var('mqtt_ok'), num(0)), khong(ble_ok()),
                        cmp('GT', arith('MINUS', runtime(), var('lan_noi')), num(300000))), bcast(MANG))
-timer(10, chain(doc_cam_bien, gio_hien_tai, lich_tuoi, tuoi_bu, den_lich, quat_tu_dong, an_toan, pha_qua_lau, bcast(BAO), gui_cd, thu_lai_wifi), 0, 1300)
+timer(10, chain(doc_cam_bien, gio_hien_tai, tuoi_bu, lich_tuoi, den_lich, quat_tu_dong, an_toan, pha_qua_lau, bcast(BAO), gui_cd, thu_lai_wifi), 0, 1300)
 
 # ================= 6. HÀM XỬ LÝ CHUNG: xu_ly(ten, gt) =================
 ensure_var('ten'); ensure_var('gt')
@@ -257,7 +257,7 @@ for name, r in (('nuoc', 2), ('dd', 3), ('tuoi', 4)):
     xl.append(iff(is_(name), chain(
         iff(EQ(var('dang_pha'), num(0)),
             iff(gt_is('1'), chain(relay(r, 1), setv('t_bom', runtime())), relay(r, 0))), bcast(BAO))))
-xl.append(iff(AND(is_('phatuoi'), gt_is('1')), bcast(PHA)))
+xl.append(iff(AND(is_('phatuoi'), gt_is('1')), chain(setv('bu', num(0)), bcast(PHA))))
 xl.append(iff(is_('hoi'), bcast(BAO)))
 # chỉnh giờ RTC. MQTT: dongho = "năm,tháng,ngày,thứ,giờ,phút,giây"; Bluetooth gửi 2 phần dn = "năm,tháng,ngày,thứ", dg = "giờ,phút,giây"
 def rtc_from(lst_date, lst_time):
