@@ -11,6 +11,7 @@ ET.register_namespace('', NS)
 q = lambda t: '{%s}%s' % (NS, t)
 SAFE = string.ascii_letters + string.digits + '!#$%()*+,-./:;=?@[]^_`{|}~'
 src, dst = sys.argv[1], sys.argv[2]
+CHI_BLE = len(sys.argv) > 3 and sys.argv[3] == 'chi_bluetooth'   # bản thi: chỉ Bluetooth, không WiFi/MQTT
 v6 = json.load(open(src))
 PREFIX = 'dautay_0k1i15w2'
 P = PREFIX + '/'
@@ -141,16 +142,16 @@ stmt(start, 'ONSTART', chain(
     setv('tay_den', num(0)), setv('tay_quat', num(0)), setv('dang_pha', num(0)), setv('da_tuoi', num(0)),
     setv('t_bom', num(0)), setv('t_pha', num(0)), setv('am', num(0)), setv('sang', num(0)), setv('bay_gio', num(0)),
     setv('nhiet', num(0)), setv('dat', num(0)), setv('lan_tuoi_bu', num(0)),
-    setv('mqtt_ok', num(0)), setv('lan_noi', num(0)), setv('ds_ngay', split(text('26,1,1,4'), ',')),
-    # đèn trên mạch xanh dương: đã chạy, Bluetooth sẵn sàng, đang thử WiFi
-    led_mach('#0000ff'), bcast(MANG)))
+    *([] if CHI_BLE else [setv('mqtt_ok', num(0)), setv('lan_noi', num(0))]), setv('ds_ngay', split(text('26,1,1,4'), ',')),
+    # đèn trên mạch xanh dương: đã chạy, Bluetooth sẵn sàng (bản đủ: đang thử WiFi)
+    led_mach('#0000ff'), None if CHI_BLE else bcast(MANG)))
 place(start, 0, 0)
 
 # '5': kết nối WiFi + MQTT. Không được thì thôi, 60 giây sau thử lại. Chăm sóc và Bluetooth vẫn chạy.
 conn = blk('uno_mqtt_connect_custom_servers')
 for k, v in (('SERVER', 'broker.emqx.io'), ('PORT', '1883'), ('WIFI', 'TEN_WIFI'), ('PASSWORD', 'MAT_KHAU_WIFI'), ('USERNAME', ''), ('KEY', '')):
     field(conn, k, v)
-on_bcast(MANG, chain(setv('lan_noi', runtime()), conn, setv('mqtt_ok', num(1)),
+if not CHI_BLE: on_bcast(MANG, chain(setv('lan_noi', runtime()), conn, setv('mqtt_ok', num(1)),
                      pub('online', text('1')), led_mach('#00ff00'), bcast(CAIDAT)), 0, 1000)
 
 # ================= 2. MỖI 10 GIÂY: TỰ CHĂM SÓC =================
@@ -194,7 +195,7 @@ pha_qua_lau = iff(AND(EQ(var('dang_pha'), num(1)), cmp('GT', arith('MINUS', runt
 timer(10, chain(doc_cam_bien, gio_hien_tai, lich_tuoi, tuoi_bu, den_lich, quat_tu_dong, an_toan, pha_qua_lau, bcast(BAO)), 0, 1300)
 
 # ================= 3. MỖI 60 GIÂY: BÁO CÀI ĐẶT, THỬ LẠI WIFI =================
-timer(60, chain(bcast(CAIDAT),
+timer(60, chain(bcast(CAIDAT), None if CHI_BLE else
                 iff(AND(EQ(var('mqtt_ok'), num(0)), cmp('GT', arith('MINUS', runtime(), var('lan_noi')), num(55000))), bcast(MANG))),
       0, 2900)
 
@@ -227,7 +228,7 @@ on_bcast(BAO, chain(
         ble_send(join('E:', var('dat'), ',', var('sang'))), nghi(),
         ble_send(join('D:', var('den'), ',', var('quat'), ',', relay_state(2), ',', relay_state(3), ',', relay_state(4),
                       ',', var('dang_pha'), ',', var('bay_gio'))))),
-    iff(mqtt_ok(), pub('trangthai', trang_thai))), 1500, 3900)
+    None if CHI_BLE else iff(mqtt_ok(), pub('trangthai', trang_thai))), 1500, 3900)
 cai_dat = join('{"gio1":', var('gio1'), ',"gio2":', var('gio2'), ',"gio3":', var('gio3'),
                ',"giay_dd":', var('giay_dd'), ',"giay_nuoc":', var('giay_nuoc'), ',"giay_tron":', var('giay_tron'),
                ',"giay_tuoi":', var('giay_tuoi'), ',"den_bat":', var('den_bat_luc'), ',"den_tat":', var('den_tat_luc'),
@@ -239,7 +240,7 @@ on_bcast(CAIDAT, chain(
         ble_send(join('C3:', var('den_bat_luc'), ',', var('den_tat_luc'))), nghi(),
         ble_send(join('C4:', var('dat_min'), ',', var('nhiet_max'))), nghi(),
         ble_send(join('C5:', var('mau_lich'))))),
-    iff(mqtt_ok(), pub('caidat_mach', cai_dat))), 1500, 4600)
+    None if CHI_BLE else iff(mqtt_ok(), pub('caidat_mach', cai_dat))), 1500, 4600)
 
 # ================= 6. HÀM XỬ LÝ CHUNG: xu_ly(ten, gt) =================
 ensure_var('ten'); ensure_var('gt')
@@ -294,16 +295,16 @@ place(ble_con, 1500, 5800)
 
 # ================= 8. NHẬN TỪ MQTT: 2 kênh =================
 # lenh: "ten=gt" giống Bluetooth
-on_topic('lenh', chain(setv('b_ds', split(msg(), '=')),
+if not CHI_BLE: on_topic('lenh', chain(setv('b_ds', split(msg(), '=')),
                        call_xu_ly(lget(var('b_ds'), 1), lget(var('b_ds'), 1, from_end=True))), 5200, 0)
 # caidat (giữ lại trên máy chủ): gio1,gio2,gio3,giay_dd,giay_nuoc,giay_tron,giay_tuoi,den_bat,den_tat,dat_min,nhiet_max,mau
 cd_vars = ['gio1', 'gio2', 'gio3', 'giay_dd', 'giay_nuoc', 'giay_tron', 'giay_tuoi', 'den_bat_luc', 'den_tat_luc', 'dat_min', 'nhiet_max']
-on_topic('caidat', chain(setv('b_ds', split(msg(), ',')),
+if not CHI_BLE: on_topic('caidat', chain(setv('b_ds', split(msg(), ',')),
                          *[setv(v, tonum(lget(var('b_ds'), i + 1))) for i, v in enumerate(cd_vars)],
                          setv('mau_lich', lget(var('b_ds'), 12)), bcast(CAIDAT)), 5200, 400)
 
 out = dict(mode='block', xmlText=ET.tostring(root, encoding='unicode'), python='',
-           name='vuon_dau_thong_minh_v8_bluetooth', extensions=v6['extensions'], device=v6.get('device', 'yolouno'))
+           name='vuon_dau_thong_minh_v8_chi_bluetooth' if CHI_BLE else 'vuon_dau_thong_minh_v8_bluetooth', extensions=v6['extensions'], device=v6.get('device', 'yolouno'))
 json.dump(out, open(dst, 'w'), ensure_ascii=False)
 n = sum(1 for _ in root.iter(q('block')))
 print('xong:', n, 'khối,', len(VARS), 'biến,', sum(1 for b in root if b.tag == q('block')), 'nhóm khối')
