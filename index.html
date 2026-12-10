@@ -541,7 +541,8 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
       <button class="btn primary" id="btnBleConnect">Kết nối Bluetooth</button>
       <button class="btn" id="btnBlePing" disabled>Kiểm tra (PING)</button>
       <button class="btn" id="btnBleStop" disabled>Ngắt</button></div>
-    <p class="note" id="bleState" style="margin:10px 0 0">Chưa kết nối.</p>
+    <label class="note" style="display:flex;gap:8px;align-items:center;margin:10px 0 0;cursor:pointer"><input type="checkbox" id="bleAll" style="width:auto"> Hiện mọi thiết bị Bluetooth (dùng khi không thấy thiết bị tên ohstem)</label>
+    <p class="note" id="bleState" style="margin:8px 0 0">Chưa kết nối.</p>
     <ul class="note" style="margin:8px 0 0;padding-left:18px">
       <li>Mở trang bằng <b>Google Chrome</b> trên điện thoại Android hoặc máy tính Windows, bật Bluetooth. iPhone, iPad không dùng được Bluetooth trên web.</li>
       <li>Bấm “Kết nối Bluetooth”, chọn thiết bị có tên bắt đầu bằng <b>ohstem</b>. Trước đó ngắt Bluetooth của OhStem App với mạch, vì mạch chỉ nhận một thiết bị Bluetooth một lúc.</li>
@@ -1330,7 +1331,8 @@ function bleMsg(m){
 async function bleOpen(){
   bleState("warn","Bluetooth: đang kết nối…");
   const server=await ble.dev.gatt.connect();
-  const svc=await server.getPrimaryService(BLE_NUS.service);
+  let svc;try{svc=await server.getPrimaryService(BLE_NUS.service)}
+  catch(e){try{ble.dev.gatt.disconnect()}catch(_){}throw new Error("Thiết bị “"+(ble.dev.name||"?")+"” không phải mạch Yolo UNO chạy chương trình v8 (không có dịch vụ Bluetooth UART)")}
   ble.rx=await svc.getCharacteristic(BLE_NUS.rx);ble.tx=await svc.getCharacteristic(BLE_NUS.tx);
   await ble.tx.startNotifications();ble.tx.addEventListener("characteristicvaluechanged",bleOnNotify);
   ble.tries=0;clearTimeout(ble.timer);
@@ -1359,10 +1361,12 @@ async function bleConnect(){
   if(bleOn()){toast("Bluetooth đang kết nối");return}
   ble.user=false;
   try{
-    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"ohstem"},{namePrefix:"OhStem"},{namePrefix:"Ohstem"},{namePrefix:"yolo"},{namePrefix:"Yolo"},{services:[BLE_NUS.service]}],optionalServices:[BLE_NUS.service]});
+    const all=$("#bleAll").checked;
+    const d=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[BLE_NUS.service]}:
+      {filters:[{namePrefix:"ohstem"},{namePrefix:"OhStem"},{namePrefix:"Ohstem"},{namePrefix:"OHSTEM"},{namePrefix:"yolo"},{namePrefix:"Yolo"},{namePrefix:"YOLO"},{services:[BLE_NUS.service]}],optionalServices:[BLE_NUS.service]});
     bleUse(d);await bleOpen();
   }catch(e){
-    if(e&&e.name==="NotFoundError")bleState("","Bluetooth: chạm để kết nối","Chưa chọn thiết bị.");
+    if(e&&e.name==="NotFoundError")bleState("","Bluetooth: chạm để kết nối","Chưa chọn thiết bị. Nếu danh sách trống: kiểm tra mạch đã nạp bản v8 (có Bluetooth), đã ngắt OhStem App, máy tính đã bật Bluetooth; hoặc đánh dấu “Hiện mọi thiết bị Bluetooth” rồi thử lại.");
     else{bleState("bad","Bluetooth: lỗi kết nối","Lỗi Bluetooth: "+(e&&e.message||e));log("✗ BT","lỗi",e&&e.message||String(e))}
   }
 }
