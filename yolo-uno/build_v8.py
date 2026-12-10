@@ -294,7 +294,7 @@ place(ble_rx, 1500, 5300)
 # Thư viện Bluetooth của OhStem có thể xếp tin "ten=gt" vào loại "tên = giá trị": nhận cả loại này
 ble_nv = blk('uno_ble_on_receive_name_value')
 ten_nv = lget(split(blk('uno_ble_get_name'), '!'), 1, from_end=True)
-gt_nv = join('', blk('uno_ble_get_value'))   # đổi về chuỗi
+gt_nv = lget(split(join('', blk('uno_ble_get_value')), '.'), 1)   # đổi về chuỗi, bỏ phần '.0' nếu thư viện đổi sang số thực
 stmt(ble_nv, 'ACTION', call_xu_ly(ten_nv, gt_nv))
 place(ble_nv, 1500, 5600)
 # Bluetooth vừa nối: gửi ngay trạng thái và cài đặt
