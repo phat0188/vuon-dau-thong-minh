@@ -140,7 +140,7 @@ stmt(start, 'ONSTART', chain(
     setv('mau_den', var('mau_lich')), setv('den', num(0)), setv('quat', num(0)),
     setv('tay_den', num(0)), setv('tay_quat', num(0)), setv('dang_pha', num(0)), setv('da_tuoi', num(0)),
     setv('t_bom', num(0)), setv('t_pha', num(0)), setv('am', num(0)), setv('sang', num(0)), setv('bay_gio', num(0)),
-    setv('nhiet', num(0)), setv('dat', num(0)), setv('lan_tuoi_bu', num(0)), setv('chua_dong_bo', num(1)),
+    setv('nhiet', num(0)), setv('dat', num(0)), setv('lan_tuoi_bu', num(0)),
     setv('mqtt_ok', num(0)), setv('lan_noi', num(0)), setv('ds_ngay', split(text('26,1,1,4'), ',')),
     # đèn trên mạch xanh dương: đã chạy, Bluetooth sẵn sàng, đang thử WiFi
     led_mach('#0000ff'), bcast(MANG)))
@@ -197,16 +197,6 @@ timer(10, chain(doc_cam_bien, gio_hien_tai, lich_tuoi, tuoi_bu, den_lich, quat_t
 timer(60, chain(bcast(CAIDAT),
                 iff(AND(EQ(var('mqtt_ok'), num(0)), cmp('GT', arith('MINUS', runtime(), var('lan_noi')), num(55000))), bcast(MANG))),
       0, 2900)
-# MỖI 120 GIÂY: lấy giờ Internet cho RTC (khi có mạng, đến khi được). Để riêng: lỗi ở đây không ảnh hưởng phần khác
-settime = blk('uno_scheduler_set_time'); field(settime, 'GMT', '+7')
-rtc_net = blk('pcf8563_settime')
-vals = {'YEAR': 0, 'MONTH': 1, 'DATE': 2, 'HOUR': 4, 'MINUTE': 5, 'SECOND': 6}
-for n in ['YEAR', 'MONTH', 'DATE', 'DAY', 'HOUR', 'MINUTE', 'SECOND']:
-    value(rtc_net, n, num(1) if n == 'DAY' else tonum(sched_time(vals[n])))
-timer(120, iff(AND(EQ(var('mqtt_ok'), num(1)), EQ(var('chua_dong_bo'), num(1))), chain(
-    settime,
-    iff(AND(cmp('GTE', tonum(sched_time(0)), num(2025)), cmp('LT', tonum(sched_time(4)), num(24))),
-        chain(rtc_net, setv('chua_dong_bo', num(0)))))), 0, 3300)
 
 # ================= 4. PHA VÀ TƯỚI, TƯỚI BÙ =================
 pha = iff(EQ(var('dang_pha'), num(0)), chain(
@@ -282,11 +272,9 @@ def rtc_from(lst_date, lst_time):
     off = 5 if lst_time == lst_date else 1
     for i, n in enumerate(['HOUR', 'MINUTE', 'SECOND']): value(b, n, tonum(lget(var(lst_time), off + i)))
     return b
-xl.append(iff(is_('dongho'), chain(setv('ds_gio', split(var('gt'), ',')), rtc_from('ds_gio', 'ds_gio'),
-                                   setv('chua_dong_bo', num(0)), bcast(BAO))))
+xl.append(iff(is_('dongho'), chain(setv('ds_gio', split(var('gt'), ',')), rtc_from('ds_gio', 'ds_gio'), bcast(BAO))))
 xl.append(iff(is_('dn'), setv('ds_ngay', split(var('gt'), ','))))
-xl.append(iff(is_('dg'), chain(setv('ds_gio', split(var('gt'), ',')), rtc_from('ds_ngay', 'ds_gio'),
-                               setv('chua_dong_bo', num(0)), bcast(BAO))))
+xl.append(iff(is_('dg'), chain(setv('ds_gio', split(var('gt'), ',')), rtc_from('ds_ngay', 'ds_gio'), bcast(BAO))))
 proc = blk('procedures_defnoreturn')
 m = ET.SubElement(proc, q('mutation'))
 ET.SubElement(m, q('arg'), {'name': 'ten', 'varid': 'v_ten'}); ET.SubElement(m, q('arg'), {'name': 'gt', 'varid': 'v_gt'})
@@ -296,8 +284,7 @@ place(proc, 2700, 0)
 # ================= 7. NHẬN TỪ BLUETOOTH: "ten=gt" (bỏ dấu "!" phía trước nếu có) =================
 ble_rx = blk('uno_ble_on_receive_string')
 stmt(ble_rx, 'ACTION', chain(
-    setv('b_tin', lget(split(blk('uno_ble_get_value'), '!'), 1, from_end=True)),
-    setv('b_ds', split(var('b_tin'), '=')),
+    setv('b_ds', split(lget(split(blk('uno_ble_get_value'), '!'), 1, from_end=True), '=')),
     iff(EQ(lget(var('b_ds'), 1), text('PING')), ble_send(text('PONG')),
         call_xu_ly(lget(var('b_ds'), 1), lget(var('b_ds'), 1, from_end=True)))))
 place(ble_rx, 1500, 5300)
@@ -305,13 +292,15 @@ place(ble_rx, 1500, 5300)
 ble_con = blk('uno_ble_on_connected'); stmt(ble_con, 'ACTION', chain(bcast(BAO), bcast(CAIDAT)))
 place(ble_con, 1500, 5800)
 
-# ================= 8. NHẬN TỪ MQTT: mỗi topic chuyển vào xu_ly =================
-y = 0
-for name in ('gio1', 'gio2', 'gio3', 'giay_dd', 'giay_nuoc', 'giay_tron', 'giay_tuoi', 'den_bat', 'den_tat', 'mau_lich', 'dat_min', 'nhiet_max'):
-    on_topic('caidat/' + name, call_xu_ly(text(name), msg()), 5200, y); y += 120
-for name in ('den', 'mau', 'quat', 'nuoc', 'dd', 'tuoi', 'phatuoi'):
-    on_topic('lenh/' + name, call_xu_ly(text(name), msg()), 5200, y); y += 120
-on_topic('dongho', call_xu_ly(text('dongho'), msg()), 5200, y)
+# ================= 8. NHẬN TỪ MQTT: 2 kênh =================
+# lenh: "ten=gt" giống Bluetooth
+on_topic('lenh', chain(setv('b_ds', split(msg(), '=')),
+                       call_xu_ly(lget(var('b_ds'), 1), lget(var('b_ds'), 1, from_end=True))), 5200, 0)
+# caidat (giữ lại trên máy chủ): gio1,gio2,gio3,giay_dd,giay_nuoc,giay_tron,giay_tuoi,den_bat,den_tat,dat_min,nhiet_max,mau
+cd_vars = ['gio1', 'gio2', 'gio3', 'giay_dd', 'giay_nuoc', 'giay_tron', 'giay_tuoi', 'den_bat_luc', 'den_tat_luc', 'dat_min', 'nhiet_max']
+on_topic('caidat', chain(setv('b_ds', split(msg(), ',')),
+                         *[setv(v, tonum(lget(var('b_ds'), i + 1))) for i, v in enumerate(cd_vars)],
+                         setv('mau_lich', lget(var('b_ds'), 12)), bcast(CAIDAT)), 5200, 400)
 
 out = dict(mode='block', xmlText=ET.tostring(root, encoding='unicode'), python='',
            name='vuon_dau_thong_minh_v8_bluetooth', extensions=v6['extensions'], device=v6.get('device', 'yolouno'))
