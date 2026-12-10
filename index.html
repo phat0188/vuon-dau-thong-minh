@@ -447,6 +447,12 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
 <section class="view" id="v-dieukhien" hidden>
   <div class="bar">
     <div><h2>Điều khiển thiết bị</h2><p class="lead">Bật tắt trực tiếp. Trạng thái chỉ đổi sang “Đang bật” khi Yolo UNO báo lại đã làm xong. Đèn và quạt bật tắt bằng tay sẽ giữ nguyên cho tới khi bấm “Về tự động” (đèn còn tự trở lại ở mốc giờ bật hoặc tắt kế tiếp).</p></div>
+    <div class="spacer"></div>
+    <div style="display:grid;gap:4px;justify-items:end"><span class="note" style="margin:0">Đường kết nối</span><div class="seg segLink" role="group" aria-label="Đường kết nối với Yolo UNO">
+        <button type="button" data-link="auto" aria-pressed="false">Tự động</button>
+        <button type="button" data-link="ble" aria-pressed="false">Chỉ Bluetooth</button>
+        <button type="button" data-link="mqtt" aria-pressed="false">Chỉ WiFi</button>
+      </div></div>
   </div>
   <div class="panel" id="lampPanel">
     <div class="bar"><h3 style="margin:0">Màu đèn Neopixel</h3><div class="spacer"></div><span class="lampNow" id="lampNow">Chưa gửi màu</span></div>
@@ -517,6 +523,19 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
 <!-- KẾT NỐI -->
 <section class="view" id="v-ketnoi" hidden>
   <div><h2>Kết nối</h2><p class="lead">Webapp nói chuyện với Yolo UNO bằng hai đường cùng lúc: <b>Bluetooth</b> (trực tiếp, không cần WiFi, ưu tiên dùng khi đã kết nối) và <b>MQTT</b> qua Internet (dùng khi ở xa).</p></div>
+  <div class="panel">
+    <div class="bar"><h3 style="margin:0">Chọn đường kết nối</h3><div class="spacer"></div><div class="seg segLink" role="group" aria-label="Đường kết nối với Yolo UNO">
+        <button type="button" data-link="auto" aria-pressed="false">Tự động</button>
+        <button type="button" data-link="ble" aria-pressed="false">Chỉ Bluetooth</button>
+        <button type="button" data-link="mqtt" aria-pressed="false">Chỉ WiFi</button>
+      </div></div>
+    <ul class="note" style="margin:10px 0 0;padding-left:18px">
+      <li><b>Tự động:</b> dùng cả hai. Đã nối Bluetooth thì lệnh đi qua Bluetooth, chưa nối thì đi qua WiFi (máy chủ MQTT). Dùng hằng ngày.</li>
+      <li><b>Chỉ Bluetooth:</b> đứng gần mạch, không cần Internet. Dùng trong phòng thi, nơi sóng WiFi yếu.</li>
+      <li><b>Chỉ WiFi:</b> điều khiển từ xa qua Internet, không dùng Bluetooth.</li>
+    </ul>
+    <p class="note" style="margin:8px 0 0">Mạch Yolo UNO luôn gửi dữ liệu qua cả hai đường, chỉ web chọn đường để nghe và gửi lệnh. Lựa chọn được nhớ cho lần mở sau.</p>
+  </div>
   <div class="panel" id="blePanel">
     <div class="bar"><h3 style="margin:0">Bluetooth – không cần WiFi</h3><div class="spacer"></div>
       <button class="btn primary" id="btnBleConnect">Kết nối Bluetooth</button>
@@ -694,9 +713,28 @@ let devState={den:0,quat:0,nuoc:0,dd:0,tuoi:0,phatuoi:0}; let pending={}; const 
 let th=Object.assign({doamdat_min:45,doamdat_max:70,nhietdo_max:30,doam_max:85,anhsang_min:30},store.get("vdt_th",{}));
 let cd=Object.assign({gio:["07:00","11:30","16:00"],on:[1,1,1],gDd:3,gNuoc:10,gTron:20,gTuoi:30,denBat:"06:00",denTat:"22:00",mau:"#ffffff",datMin:40,nhietMax:32},store.get("vdt_cd",{}));
 let cdMach=null,cdSentAt=0,gioMach=null,autoCdT=null,clockSentAt=0;
-const mqttOn=()=>!!(client&&client.connected);
+let linkMode=["auto","ble","mqtt"].includes(store.get("vdt_link","auto"))?store.get("vdt_link","auto"):"auto";
+const bleAllowed=()=>linkMode!=="mqtt",mqttAllowed=()=>linkMode!=="ble";
+const mqttOn=()=>mqttAllowed()&&!!(client&&client.connected);
 const linkOk=()=>simOn||bleOn()||mqttOn();
-function sendCmd(k,v){if(bleOn()){bleWrite(k+"="+v);return true}return publish("lenh/"+k,String(v),{qos:1})}
+const linkMsg=()=>linkMode==="ble"?"Chưa kết nối Bluetooth với Yolo UNO":linkMode==="mqtt"?"Chưa kết nối máy chủ MQTT":"Chưa kết nối với Yolo UNO (Bluetooth hoặc máy chủ MQTT)";
+function sendCmd(k,v){
+  if(bleOn()){bleWrite(k+"="+v);return true}
+  if(simOn||mqttAllowed())return publish("lenh/"+k,String(v),{qos:1});
+  toast(linkMsg());return false;
+}
+function renderLinkSeg(){document.querySelectorAll(".segLink button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.link===linkMode)))}
+function setLinkMode(m){
+  linkMode=m;store.set("vdt_link",m);renderLinkSeg();
+  if(m==="ble"){if(client){try{client.end(true)}catch(e){}client=null;log("■","MQTT","tắt (chỉ Bluetooth)")}
+    if(!bleOn())bleConnect()}
+  else if(!client)connect();
+  if(m==="mqtt"){ble.user=true;clearTimeout(ble.timer);if(bleOn())ble.dev.gatt.disconnect();ble.rx=null}
+  else if(ble.user&&!bleOn())ble.user=false;
+  bleIdle();updatePills();
+  toast(m==="ble"?"Chỉ dùng Bluetooth":m==="mqtt"?"Chỉ dùng WiFi (máy chủ MQTT)":"Tự động: ưu tiên Bluetooth, chưa nối thì dùng WiFi");
+}
+document.addEventListener("click",e=>{const b=e.target.closest(".segLink button");if(b&&b.dataset.link!==linkMode)setLinkMode(b.dataset.link)});
 let simOn=false, simTimer=null;
 const outQ=[];let outT=null;
 function pq(sub,msg,opt){outQ.push([sub,msg,opt]);if(!outT)outT=setInterval(()=>{const m=outQ.shift();if(m)publish(...m);if(!outQ.length){clearInterval(outT);outT=null}},180);return true}
@@ -1140,7 +1178,7 @@ function renderDevs(){
       <div class="topic">→ ${T("lenh/phatuoi")}</div></div>`;
 }
 function setDev(k,want){
-  if(!linkOk()){toast("Chưa kết nối với Yolo UNO (Bluetooth hoặc máy chủ MQTT)");return}
+  if(!linkOk()){toast(linkMsg());return}
   pending[k]=want;sentAt[k]=Date.now();renderDevs();sendCmd(k,want);if(!simOn)dbEvent(k,want,"tay");
   if(simOn){setTimeout(()=>{devState[k]=want;delete pending[k];renderDevs()},400);return}
   let lan=0;
@@ -1153,7 +1191,7 @@ $("#devCards").addEventListener("click",e=>{
   const a=e.target.closest("[data-auto]");
   if(a){if(sendCmd(a.dataset.auto,"2"))toast(devName(a.dataset.auto)+" chạy lại tự động");return}
   if(!e.target.closest("#btnPhaTuoi"))return;
-  if(!linkOk()){toast("Chưa kết nối với Yolo UNO (Bluetooth hoặc máy chủ MQTT)");return}
+  if(!linkOk()){toast(linkMsg());return}
   sendCmd("phatuoi","1");toast("Đã gửi lệnh pha và tưới");if(!simOn)dbEvent("phatuoi",1,"tay");
   if(simOn){const seq=[["phatuoi",1],["dd",1],["dd",0],["nuoc",1],["nuoc",0],["tuoi",1],["tuoi",0],["phatuoi",0]];seq.forEach(([k,v],i)=>setTimeout(()=>{devState[k]=v;renderDevs()},600*(i+1)))}});
 $("#devCards").onclick=e=>{const b=e.target.closest(".switch");if(!b)return;const k=b.dataset.dev;
@@ -1176,7 +1214,7 @@ function lampChanged(){store.set("vdt_lamp",lamp);renderLamp();
 $("#lampSwatches").addEventListener("click",e=>{const b=e.target.closest(".sw");if(!b)return;lamp.base=b.dataset.c;lampChanged()});
 $("#lampPick").addEventListener("input",e=>{lamp.base=e.target.value;lampChanged()});
 $("#lampBri").addEventListener("input",e=>{lamp.bri=+e.target.value;lampChanged()});
-$("#lampOn").onclick=()=>{if(!linkOk()){toast("Chưa kết nối với Yolo UNO (Bluetooth hoặc máy chủ MQTT)");return}
+$("#lampOn").onclick=()=>{if(!linkOk()){toast(linkMsg());return}
   sendCmd("mau",lampHex());showLampNow(lampHex());
   if(devState.den){sendCmd("den","1");toast("Đã đổi màu đèn");return}
   setTimeout(()=>{if(pending.den===undefined)setDev("den",1)},300)};
@@ -1237,7 +1275,7 @@ function readCd(){
 $("#v-lichtrinh").addEventListener("change",e=>{if(e.target.closest("input"))readCd()});
 function sendCd(){
   if(hm(cd.denTat)<hm(cd.denBat)){toast("Giờ tắt đèn phải sau giờ bật đèn");return false}
-  if(!linkOk()){toast("Chưa kết nối với Yolo UNO (Bluetooth hoặc máy chủ MQTT)");return false}
+  if(!linkOk()){toast(linkMsg());return false}
   const p=cdPayload();
   if(bleOn())Object.keys(p).forEach(k=>bleWrite(k+"="+p[k]));
   if(mqttOn()){Object.keys(p).forEach(k=>pq("caidat/"+k,String(p[k]),{qos:1,retain:true}));pq("caidat/mau",String(p.mau_lich),{qos:1,retain:true})}
@@ -1307,13 +1345,14 @@ async function bleOpen(){
 }
 function bleDrop(){
   ble.rx=ble.tx=null;
-  if(ble.user){bleState("","Bluetooth: chạm để kết nối","Đã ngắt Bluetooth.");return}
+  if(ble.user){if(bleAllowed())bleState("","Bluetooth: chạm để kết nối","Đã ngắt Bluetooth.");else bleIdle();return}
   bleState("warn","Bluetooth: mất kết nối, đang nối lại…");log("✗ BT","mất kết nối","đang nối lại");
   clearTimeout(ble.timer);const wait=Math.min(1000*Math.pow(2,ble.tries),15000);ble.tries++;
   ble.timer=setTimeout(async()=>{if(ble.user||!ble.dev||bleOn())return;try{await bleOpen()}catch(e){bleDrop()}},wait);
 }
 function bleUse(d){if(ble.dev&&ble.dev!==d){try{ble.dev.removeEventListener("gattserverdisconnected",bleDrop)}catch(e){}}ble.dev=d;d.addEventListener("gattserverdisconnected",bleDrop)}
 async function bleConnect(){
+  if(!bleAllowed()){toast("Đang ở chế độ Chỉ WiFi");return}
   if(!navigator.bluetooth){bleState("bad","Bluetooth: trình duyệt không hỗ trợ","Trình duyệt này không hỗ trợ Bluetooth trên web. Hãy mở trang bằng Google Chrome trên Android hoặc máy tính Windows.");toast("Hãy mở trang bằng Chrome trên Android hoặc Windows để dùng Bluetooth");return}
   if(bleOn()){toast("Bluetooth đang kết nối");return}
   ble.user=false;
@@ -1326,12 +1365,15 @@ async function bleConnect(){
   }
 }
 async function bleAutoReconnect(){   // mở lại trang: thử nối lại thiết bị đã cho phép trước đó (Chrome có hỗ trợ)
-  if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return;
+  if(!bleAllowed()||!navigator.bluetooth||!navigator.bluetooth.getDevices)return;
   try{const ds=await navigator.bluetooth.getDevices();const d=ds.find(x=>/^(ohstem|yolo)/i.test(x.name||""))||ds[0];if(!d)return;
     bleUse(d);await Promise.race([bleOpen(),new Promise((_,r)=>setTimeout(()=>r(new Error("hết thời gian")),8000))]);
   }catch(e){ble.rx=null;bleState("","Bluetooth: chạm để kết nối","Chưa tự nối lại được, bấm “Kết nối Bluetooth”.")}
 }
-$("#pillBle").onclick=bleConnect;$("#btnBleConnect").onclick=bleConnect;
+function bleIdle(){if(bleOn())return;
+  if(!bleAllowed())bleState("","Bluetooth: không dùng","Đang ở chế độ Chỉ WiFi, không dùng Bluetooth.");
+  else if(navigator.bluetooth)bleState("","Bluetooth: chạm để kết nối","Chưa kết nối.")}
+$("#pillBle").onclick=()=>{if(!bleAllowed()){setLinkMode("auto");return}bleConnect()};$("#btnBleConnect").onclick=bleConnect;
 $("#btnBleStop").onclick=()=>{ble.user=true;clearTimeout(ble.timer);if(bleOn())ble.dev.gatt.disconnect();else bleDrop()};
 $("#btnBlePing").onclick=async()=>{const r=[];for(let k=0;k<5;k++){const t0=performance.now();const w=bleExpect("PONG",1500);bleWrite("PING");if(await w)r.push(performance.now()-t0);await new Promise(x=>setTimeout(x,120))}
   const t=r.length?`Mạch trả lời ${r.length}/5 lần, trung bình ${Math.round(r.reduce((a,b)=>a+b,0)/r.length)} ms`:"Mạch không trả lời PING";$("#bleState").textContent=t;toast(t)};
@@ -1343,6 +1385,7 @@ function setPill(el,cls,txt){el.className="pill "+cls;el.querySelector("span:las
 function updatePills(){
   const pb=$("#pillBroker"),pd=$("#pillDevice");
   if(simOn)setPill(pb,"sim","Mô phỏng");
+  else if(!mqttAllowed())setPill(pb,"","Máy chủ: không dùng");
   else if(client&&client.connected)setPill(pb,"ok","Máy chủ: đã kết nối");
   else if(client&&client.reconnecting)setPill(pb,"warn","Đang kết nối…");
   else setPill(pb,"bad","Máy chủ: mất kết nối");
@@ -1361,11 +1404,13 @@ function log(dir,topic,msg){
 function publish(sub,msg,opt){
   const topic=T(sub);
   if(simOn&&!(client&&client.connected)){log("⇢ (mô phỏng)",topic,msg);return true}
+  if(!mqttAllowed())return false;
   if(!(client&&client.connected)){toast("Chưa kết nối máy chủ MQTT");return false}
   client.publish(topic,msg,opt||{});log("⇢ gửi",topic,msg);return true;
 }
 function connect(){
   if(client){try{client.end(true)}catch(e){}client=null}
+  if(!mqttAllowed()){updatePills();return}
   $("#gardenId").textContent="Mã vườn: "+cfg.prefix;
   if(typeof mqtt==="undefined"){setPill($("#pillBroker"),"bad","Không tải được thư viện MQTT");return}
   setPill($("#pillBroker"),"warn","Đang kết nối…");
@@ -1476,7 +1521,7 @@ $("#btnConnect").onclick=()=>{
   const p=$("#cfgPrefix").value.trim().replace(/[#+\s]/g,"");
   if(!p){toast("Mã vườn không được để trống");return}
   cfg={url:$("#cfgUrl").value.trim()||DEF.url,prefix:p,user:$("#cfgUser").value.trim(),pass:$("#cfgPass").value};
-  store.set("vdt_cfg",cfg);fillCfg();renderDevs();connect();toast("Đã lưu, đang kết nối lại");
+  store.set("vdt_cfg",cfg);fillCfg();renderDevs();if(linkMode==="ble"){linkMode="auto";store.set("vdt_link","auto");renderLinkSeg()}connect();toast("Đã lưu, đang kết nối lại");
 };
 $("#btnTest").onclick=()=>publish("test","Xin chào từ webapp "+hhmm(Date.now()),{});
 
@@ -1565,7 +1610,7 @@ $("#btnDb").onclick=()=>{db={url:normUrl($("#dbUrl").value)||DBDEF.url,key:$("#d
 
 /* ================= khởi động ================= */
 $("#sampleNote").hidden=!plantsSample;
-renderSensors();renderDevs();fillCd();renderCd();fillCfg();bleAutoReconnect();
+renderSensors();renderDevs();fillCd();renderCd();fillCfg();renderLinkSeg();bleIdle();bleAutoReconnect();
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});renderPlantsAll();renderLastSeen();
 fillCare();renderEc();
 if(care.tudong&&care.last!==controlStage().i){applyPlan();autoPending=true}
