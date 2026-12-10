@@ -291,6 +291,12 @@ stmt(ble_rx, 'ACTION', chain(
     iff(EQ(lget(var('b_ds'), 1), text('PING')), ble_send(text('PONG')),
         call_xu_ly(lget(var('b_ds'), 1), lget(var('b_ds'), 1, from_end=True)))))
 place(ble_rx, 1500, 5300)
+# Thư viện Bluetooth của OhStem có thể xếp tin "ten=gt" vào loại "tên = giá trị": nhận cả loại này
+ble_nv = blk('uno_ble_on_receive_name_value')
+ten_nv = lget(split(blk('uno_ble_get_name'), '!'), 1, from_end=True)
+gt_nv = join('', blk('uno_ble_get_value'))   # đổi về chuỗi
+stmt(ble_nv, 'ACTION', call_xu_ly(ten_nv, gt_nv))
+place(ble_nv, 1500, 5600)
 # Bluetooth vừa nối: gửi ngay trạng thái và cài đặt
 ble_con = blk('uno_ble_on_connected'); stmt(ble_con, 'ACTION', chain(bcast(BAO), setv('can_bao_cd', num(1))))
 place(ble_con, 1500, 5800)
