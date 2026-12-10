@@ -720,7 +720,7 @@ const linkOk=()=>simOn||bleOn()||mqttOn();
 const linkMsg=()=>linkMode==="ble"?"Chưa kết nối Bluetooth với Yolo UNO":linkMode==="mqtt"?"Chưa kết nối máy chủ MQTT":"Chưa kết nối với Yolo UNO (Bluetooth hoặc máy chủ MQTT)";
 function sendCmd(k,v){
   if(bleOn()){bleWrite(k+"="+v);return true}
-  if(simOn||mqttAllowed())return publish("lenh/"+k,String(v),{qos:1});
+  if(simOn||mqttAllowed()){const ok=publish("lenh",k+"="+v,{qos:1});if(ok&&mqttOn())client.publish(T("lenh/"+k),String(v),{qos:1});return ok}   // "lenh" cho v8, "lenh/<ten>" cho v7
   toast(linkMsg());return false;
 }
 function renderLinkSeg(){document.querySelectorAll(".segLink button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.link===linkMode)))}
@@ -1257,7 +1257,7 @@ function sendClock(){
   const d=new Date();clockSentAt=Date.now();
   const ngay=[d.getFullYear()%100,d.getMonth()+1,d.getDate(),d.getDay()||7].join(","),gio=[d.getHours(),d.getMinutes(),d.getSeconds()].join(",");
   if(bleOn()){bleWrite("dn="+ngay);bleWrite("dg="+gio)}
-  if(mqttOn())publish("dongho",ngay+","+gio,{qos:1});
+  if(mqttOn()){publish("lenh","dongho="+ngay+","+gio,{qos:1});client.publish(T("dongho"),ngay+","+gio,{qos:1})}
 }
 function fillCd(){
   [1,2,3].forEach(i=>{$("#cdOn"+i).checked=!!cd.on[i-1];$("#cdGio"+i).value=cd.gio[i-1]||""});
@@ -1278,7 +1278,9 @@ function sendCd(){
   if(!linkOk()){toast(linkMsg());return false}
   const p=cdPayload();
   if(bleOn())Object.keys(p).forEach(k=>bleWrite(k+"="+p[k]));
-  if(mqttOn()){Object.keys(p).forEach(k=>pq("caidat/"+k,String(p[k]),{qos:1,retain:true}));pq("caidat/mau",String(p.mau_lich),{qos:1,retain:true})}
+  if(mqttOn()){
+    pq("caidat",["gio1","gio2","gio3","giay_dd","giay_nuoc","giay_tron","giay_tuoi","den_bat","den_tat","dat_min","nhiet_max","mau_lich"].map(k=>p[k]).join(","),{qos:1,retain:true});   // v8: một tin
+    Object.keys(p).forEach(k=>pq("caidat/"+k,String(p[k]),{qos:1,retain:true}));pq("caidat/mau",String(p.mau_lich),{qos:1,retain:true})}   // v7
   sendClock();cdSentAt=Date.now();if(!cd.daGui){cd.daGui=1;store.set("vdt_cd",cd)}renderCd();setTimeout(renderCd,15500);
   if(simOn)setTimeout(()=>{cdMach=Object.assign({},p);renderCd()},800);
   return true;
@@ -1495,6 +1497,8 @@ const TOPICS=()=>[
  ["up","trangthai",'{"nhietdo":27.5,"doam":72,"doamdat":55,"anhsang":64,"den":1,"quat":0,"nuoc":0,"dd":0,"tuoi":0,"phatuoi":0,"gio":630}',"Gửi mỗi 10 giây và ngay sau mỗi lệnh: 4 số đo, trạng thái thật của các thiết bị (1 = bật) và giờ trên mạch (6:30 → 630)"],
  ["up","caidat_mach",'{"gio1":700,"gio2":1130,"gio3":1600,"giay_dd":3,…}',"Cài đặt Yolo UNO đang dùng, gửi lại mỗi khi nhận cài đặt mới"],
  ["up","online","1","Báo mạch vừa kết nối"],
+ ["down","caidat","700,1130,1600,3,10,20,30,600,2200,40,32,#ffffff","Bản v8: toàn bộ cài đặt trong một tin (retained), theo thứ tự giờ tưới 1, 2, 3; giây bơm dinh dưỡng, nước, chờ trộn, tưới; giờ bật đèn, giờ tắt đèn; ngưỡng đất, ngưỡng nhiệt; màu đèn"],
+ ["down","lenh","den=1","Bản v8: mọi lệnh dạng tên=giá trị, giống Bluetooth (den, quat, nuoc, dd, tuoi, mau, phatuoi, dongho…)"],
  ["down","caidat/gio1","700","Giờ tưới lần 1 (7:00 → 700, 16:30 → 1630, -1 = tắt). Có thêm caidat/gio2, caidat/gio3 (retained)"],
  ["down","caidat/giay_dd","3","Số giây bơm dinh dưỡng mỗi lần. Có thêm caidat/giay_nuoc, caidat/giay_tron, caidat/giay_tuoi (retained)"],
  ["down","caidat/den_bat","600","Giờ bật đèn hằng ngày. Có thêm caidat/den_tat (retained)"],

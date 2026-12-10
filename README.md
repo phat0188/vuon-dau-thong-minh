@@ -62,6 +62,7 @@ Web dùng Web Bluetooth (Chrome trên Android, Windows) nối thẳng với Yolo
 | Web → mạch, giữ lại | `caidat/giay_dd`, `giay_nuoc`, `giay_tron`, `giay_tuoi` | Số giây mỗi bước pha và tưới |
 | Web → mạch, giữ lại | `caidat/den_bat`, `den_tat`, `mau_lich` | Giờ bật, giờ tắt, màu đèn (v7 dùng `caidat/mau`) |
 | Web → mạch, giữ lại | `caidat/dat_min`, `nhiet_max` | Ngưỡng tưới bù (%), ngưỡng bật quạt (°C) |
+| Web → mạch (v8) | `lenh` = `ten=gt`; `caidat` = 12 giá trị cách nhau dấu phẩy (giữ lại) | Bản v8 chỉ nghe 2 kênh này, cho chương trình nhỏ gọn |
 | Web → mạch | `lenh/den`, `lenh/quat` | `1` bật, `0` tắt, `2` về tự động |
 | Web → mạch | `lenh/nuoc`, `lenh/dd`, `lenh/tuoi` | `1` bật (tự tắt sau 60 giây), `0` tắt |
 | Web → mạch | `lenh/mau`, `lenh/phatuoi` | Màu đèn bật tay; `1` = pha và tưới ngay |
