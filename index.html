@@ -239,7 +239,7 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;max-width
           <path d="M11.5 11c2-1.2 3.8-.4 5.5 1.6 1.7-2 3.5-2.8 5.5-1.6-.9-1.8-2.6-2.7-4-2.8L17 5.5l-1.5 2.7c-1.4.1-3.1 1-4 2.8z" fill="#2f7a3d"/>
           <g fill="#ffe7a3"><circle cx="13.5" cy="16.5" r=".9"/><circle cx="17" cy="15" r=".9"/><circle cx="20.5" cy="16.5" r=".9"/><circle cx="15" cy="20.5" r=".9"/><circle cx="19" cy="20.5" r=".9"/><circle cx="17" cy="24.5" r=".9"/></g>
         </svg>
-        <div><h1>Vườn Dâu Thông Minh</h1><small id="gardenId">Mã vườn: — · web v8.4 (có Bluetooth)</small></div>
+        <div><h1>Vườn Dâu Thông Minh</h1><small id="gardenId">Mã vườn: — · web v8.5 (có Bluetooth)</small></div>
       </div>
       <button class="pill" id="pillBle" type="button" title="Kết nối trực tiếp với Yolo UNO bằng Bluetooth, không cần WiFi"><span class="dot"></span><span>Bluetooth: chạm để kết nối</span></button>
       <span class="pill" id="pillBroker"><span class="dot"></span><span>Đang kết nối…</span></span>
@@ -1238,8 +1238,8 @@ const cdSame=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();
 function cdAckText(){
   const want=cdPayload();
   if(cdMach&&CD_ROWS.every(([k])=>cdSame(want[k],cdMach[k])))return "✓ Yolo UNO đang dùng đúng cài đặt trên web.";
-  if(cdSentAt&&Date.now()-cdSentAt<15000)return "Đang chờ Yolo UNO xác nhận…";
-  if(!cdMach)return "Chưa nhận được cài đặt từ Yolo UNO. Mạch cần chạy chương trình v7 và đang kết nối WiFi.";
+  if(cdSentAt&&Date.now()-cdSentAt<25000)return "Đang chờ Yolo UNO xác nhận (tối đa khoảng 20 giây)…";
+  if(!cdMach)return "Chưa nhận được cài đặt từ Yolo UNO. Mạch cần đang chạy và kết nối Bluetooth hoặc WiFi.";
   return cdSentAt?"✗ Yolo UNO chưa dùng đúng cài đặt vừa gửi (các dòng đánh dấu ✗). Kiểm tra WiFi của mạch rồi bấm gửi lại.":"Cài đặt trên web khác với Yolo UNO đang dùng. Bấm “Gửi xuống Yolo UNO” để cập nhật.";
 }
 function renderCd(){
@@ -1282,7 +1282,7 @@ function sendCd(){
   if(mqttOn()){
     pq("caidat",["gio1","gio2","gio3","giay_dd","giay_nuoc","giay_tron","giay_tuoi","den_bat","den_tat","dat_min","nhiet_max","mau_lich"].map(k=>p[k]).join(","),{qos:1,retain:true});   // v8: một tin
     Object.keys(p).forEach(k=>pq("caidat/"+k,String(p[k]),{qos:1,retain:true}));pq("caidat/mau",String(p.mau_lich),{qos:1,retain:true})}   // v7
-  sendClock();cdSentAt=Date.now();if(!cd.daGui){cd.daGui=1;store.set("vdt_cd",cd)}renderCd();setTimeout(renderCd,15500);
+  sendClock();cdSentAt=Date.now();if(!cd.daGui){cd.daGui=1;store.set("vdt_cd",cd)}renderCd();setTimeout(renderCd,25500);
   if(simOn)setTimeout(()=>{cdMach=Object.assign({},p);renderCd()},800);
   return true;
 }
@@ -1426,7 +1426,7 @@ function publish(sub,msg,opt){
 function connect(){
   if(client){try{client.end(true)}catch(e){}client=null}
   if(!mqttAllowed()){updatePills();return}
-  $("#gardenId").textContent="Mã vườn: "+cfg.prefix+" · web v8.4 (có Bluetooth)";
+  $("#gardenId").textContent="Mã vườn: "+cfg.prefix+" · web v8.5 (có Bluetooth)";
   if(typeof mqtt==="undefined"){setPill($("#pillBroker"),"bad","Không tải được thư viện MQTT");return}
   setPill($("#pillBroker"),"warn","Đang kết nối…");
   const opts={clientId:"web_"+Math.random().toString(16).slice(2,10),reconnectPeriod:4000,connectTimeout:10000,clean:true};
