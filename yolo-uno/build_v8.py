@@ -313,7 +313,7 @@ if not CHI_BLE: on_topic('caidat', chain(setv('b_ds', split(msg(), ',')),
                          setv('mau_lich', lget(var('b_ds'), 12)), setv('can_bao_cd', num(1))), 5200, 400)
 
 out = dict(mode='block', xmlText=ET.tostring(root, encoding='unicode'), python='',
-           name='vuon_dau_thong_minh_v8_chi_bluetooth' if CHI_BLE else 'vuon_dau_thong_minh_v8_bluetooth', extensions=v6['extensions'], device=v6.get('device', 'yolouno'))
+           name='vuon_dau_thong_minh_v8_chi_bluetooth' if CHI_BLE else 'vuon_dau_thong_minh_v9_bluetooth_wifi', extensions=v6['extensions'], device=v6.get('device', 'yolouno'))
 json.dump(out, open(dst, 'w'), ensure_ascii=False)
 n = sum(1 for _ in root.iter(q('block')))
 print('xong:', n, 'khối,', len(VARS), 'biến,', sum(1 for b in root if b.tag == q('block')), 'nhóm khối')
