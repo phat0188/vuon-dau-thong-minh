@@ -237,12 +237,12 @@ timer(10, chain(doc_cam_bien, gio_hien_tai, lich_tuoi, tuoi_bu, den_lich, quat_t
 
 # ================= 6. HÀM XỬ LÝ CHUNG: xu_ly(ten, gt) =================
 ensure_var('ten'); ensure_var('gt')
-xl = []
+xl = [setv('bao_cd', num(1))]   # nhận tin nào cũng báo lại cài đặt ở lượt 10 giây kế tiếp
 for name, vn in (('gio1', 'gio1'), ('gio2', 'gio2'), ('gio3', 'gio3'),
                  ('giay_dd', 'giay_dd'), ('giay_nuoc', 'giay_nuoc'), ('giay_tron', 'giay_tron'), ('giay_tuoi', 'giay_tuoi'),
                  ('den_bat', 'den_bat'), ('den_tat', 'den_tat'), ('dat_min', 'dat_min'), ('nhiet_max', 'nhiet_max')):
-    xl.append(iff(is_(name), chain(setv(vn, tonum(var('gt'))), setv('bao_cd', num(1)))))
-xl.append(iff(is_('mau_lich'), chain(setv('mau_lich', var('gt')), setv('bao_cd', num(1)))))
+    xl.append(iff(is_(name), setv(vn, tonum(var('gt')))))
+xl.append(iff(is_('mau_lich'), setv('mau_lich', var('gt'))))
 # lệnh bật tắt. đèn, quạt: 1 bật, 0 tắt, 2 về tự động
 xl.append(iff(is_('den'), chain(
     iff(gt_is('2'), setv('tay_den', num(0)),
@@ -258,7 +258,7 @@ for name, r in (('nuoc', 2), ('dd', 3), ('tuoi', 4)):
         iff(EQ(var('dang_pha'), num(0)),
             iff(gt_is('1'), chain(relay(r, 1), setv('t_bom', runtime())), relay(r, 0))), bcast(BAO))))
 xl.append(iff(AND(is_('phatuoi'), gt_is('1')), bcast(PHA)))
-xl.append(iff(is_('hoi'), chain(bcast(BAO), setv('bao_cd', num(1)))))
+xl.append(iff(is_('hoi'), bcast(BAO)))
 # chỉnh giờ RTC. MQTT: dongho = "năm,tháng,ngày,thứ,giờ,phút,giây"; Bluetooth gửi 2 phần dn = "năm,tháng,ngày,thứ", dg = "giờ,phút,giây"
 def rtc_from(lst_date, lst_time):
     b = blk('pcf8563_settime')
